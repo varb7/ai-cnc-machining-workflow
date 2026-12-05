@@ -37,3 +37,9 @@ Then open http://localhost:5173. The top bar says "Backend online" when both hal
 cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run alembic check
 cd frontend && npm run lint && npm run build
 ```
+
+The same checks run on GitHub Actions on every push and pull request (`.github/workflows/ci.yml`).
+
+## Backups
+
+While the backend runs, it copies the database to `backend/backups/shopplan-YYYY-MM-DD.db` once a day and keeps the last 14. To make a copy now: `cd backend && uv run python -m app.backup`. To restore one: stop the backend, copy the backup over `backend/shopplan.db`, then start it again. The backups sit on the same disk as the database, so copy the folder somewhere else now and then (a USB stick or a cloud folder).

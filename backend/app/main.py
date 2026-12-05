@@ -1,8 +1,20 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
+from . import backup
 from .routers import floor, jobs, schedule, shop
 
-app = FastAPI(title="ShopPlan")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(backup.daily())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="ShopPlan", lifespan=lifespan)
 app.include_router(shop.router)
 app.include_router(jobs.router)
 app.include_router(schedule.router)

@@ -2,13 +2,13 @@
 version: 1
 slug: "frontend-src-app-tsx"
 primary_target: "frontend/src/App.tsx"
-related_targets: ["frontend/src/index.css","frontend/src/components/EmptyState.tsx"]
+related_targets: ["frontend/src/index.css","frontend/src/pages/floor/Station.tsx","frontend/src/pages/floor/FloorPage.tsx"]
 ---
 
 # ShopPlan app shell (Schedule, Jobs, Floor log, Shop)
 
 Scope: the whole MVP app shell in `frontend/`. Visitor mode: Operate.
-Audience and job: the planner at the office PC reads the machine-by-day schedule, enters jobs and decides what runs next; operators use Floor log on tablets with gloves under harsh light.
+Audience and job: the planner at the office PC reads the machine-by-day schedule, enters jobs and decides what runs next; Floor log is used from the office PC and from phones on the floor, with tablets later; keys are sized for gloves and thumbs.
 Constraints: offline (fonts bundled), light screen for a daylight office, tap targets for gloves on Floor log, status never by colour alone.
 Chosen direction: Registered Plate (catalog world design-annual-s-plate-section), picked by the user from the bolder hand.
 Memorable moment: the plan's seal stamped on the schedule plate's corner when the plan is recalculated.
