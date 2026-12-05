@@ -1,0 +1,71 @@
+"""What the API accepts and returns. Validation of shop data lives here."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+MachineType = Literal["lathe", "vmc", "hmc"]
+Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class Controller(BaseModel):
+    make: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    dialect: str = Field(min_length=1)  # which post-processor writes its code, e.g. fanuc_t
+
+
+class Spindle(BaseModel):
+    max_rpm: int = Field(gt=0)
+    power_kw: float = Field(gt=0)
+
+
+class Tooling(BaseModel):
+    stations: int = Field(gt=0)
+    live_tools: bool = False
+
+
+class MachineFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    name: str = Field(min_length=1)
+    type: MachineType
+    controller: Controller
+    # lathe: max_turn_dia, max_turn_len, bar_capacity; mill: x, y, z travel (mm)
+    envelope: dict[str, float]
+    spindle: Spindle
+    tooling: Tooling
+    options: list[str] = []  # bar_feeder, 4th_axis, ...
+    active: bool = True
+
+
+class Machine(MachineFields):
+    id: str = Field(min_length=1, max_length=20, pattern=r"^\S+$")
+
+
+class OperatorFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    name: str = Field(min_length=1)
+    shift: int = Field(ge=1)
+    setup_types: list[MachineType] = []
+    active: bool = True
+
+
+class Operator(OperatorFields):
+    id: int
+
+
+class Calendar(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    shifts_per_day: int = Field(ge=1, le=3)
+    first_shift_start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    hours_per_shift: float = Field(gt=0)
+    efficiency_pct: int = Field(ge=1, le=100)
+    working_days: list[Day] = Field(min_length=1)
+    machines_per_operator: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def fits_in_a_day(self):
+        if self.shifts_per_day * self.hours_per_shift > 24:
+            raise ValueError("shifts per day times hours per shift adds up to more than 24 hours")
+        if len(set(self.working_days)) != len(self.working_days):
+            raise ValueError("a working day is listed twice")
+        return self
