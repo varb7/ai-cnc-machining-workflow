@@ -1,14 +1,14 @@
 import type { Job, Operation, OpStatus } from '../../types'
 
 /** An operation in the form; tmp keys a new, unsaved one so React keeps its inputs when it moves. */
-export type Op = Operation & { tmp?: number }
+export type Op = Operation & { tmp?: number; why?: string } // why: the machine a template picked, and why
 
 let nextTmp = 1
 export const newOp = (): Op => ({ tmp: nextTmp++, name: '', machine_id: '', setup_min: NaN, cycle_min: NaN, status: 'waiting' })
 
 export const NEW_JOB = (): Job => ({
   id: 0, job_no: '', customer: '', part: '', revision: '', quantity: NaN, due_date: '', material: '',
-  dia_mm: null, length_mm: null, rank: 0, closed: false, sample: false, operations: [newOp()],
+  dia_mm: null, length_mm: null, template: null, rank: 0, closed: false, sample: false, operations: [newOp()],
 })
 
 /** A new job started elsewhere (Parts: "New job from this"), handed to the Jobs tab's form once. */

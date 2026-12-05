@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, send } from '../../api'
 import { Plate } from '../../components/Plate'
 import { Section } from '../../components/Section'
-import { TYPE_NAME, type Calendar, type Machine, type Operator } from '../../types'
+import { TYPE_NAME, type Calendar, type Machine, type Operator, type Template, type TemplateKind } from '../../types'
 import { CalendarStrip } from './CalendarStrip'
 import { NEW_MACHINE, NEW_OPERATOR, OPTION_NAME, shiftTimes } from './data'
 import { MachineForm, OperatorForm } from './forms'
+import { TemplateForm } from './TemplateForm'
 
 // which record the side panel shows: an existing id, 'new', or nothing
 type Open<K> = K | 'new' | null
@@ -18,6 +19,8 @@ export function ShopPage() {
   const [openM, setOpenM] = useState<Open<string>>(null)
   const [openO, setOpenO] = useState<Open<number>>(null)
   const [sample, setSample] = useState(false)
+  const [templates, setTemplates] = useState<Template[]>([])
+  const [openT, setOpenT] = useState<TemplateKind | null>(null)
 
   useEffect(() => {
     Promise.all([
@@ -25,8 +28,9 @@ export function ShopPage() {
       api<Operator[]>('/operators'),
       api<Calendar>('/calendar').catch(() => null), // not set yet is a normal state
       api<{ sample: boolean }>('/sample').catch(() => ({ sample: false })),
-    ]).then(([m, o, c, s]) => {
-      setMachines(m); setOperators(o); setCalendar(c); setSample(s.sample); setState('ready')
+      api<Template[]>('/templates'),
+    ]).then(([m, o, c, s, t]) => {
+      setMachines(m); setOperators(o); setCalendar(c); setSample(s.sample); setTemplates(t); setState('ready')
     }, (e: Error) => setState(e.message))
   }, [])
 
@@ -53,6 +57,8 @@ export function ShopPage() {
     document.querySelector<HTMLButtonElement>(`[data-row="${CSS.escape(key)}"]`)?.focus())
   const closeM = () => { if (openM && openM !== 'new') refocus(`m:${openM}`); setOpenM(null) }
   const closeO = () => { if (openO && openO !== 'new') refocus(`o:${openO}`); setOpenO(null) }
+  const template = templates.find(t => t.kind === openT)
+  const closeT = () => { if (openT) refocus(`t:${openT}`); setOpenT(null) }
 
   return (
     <div className="stack">
@@ -124,6 +130,29 @@ export function ShopPage() {
             </tbody>
           </table>
         )}
+      </Section>
+
+      <Section id="templates" title="Part templates" count={`${templates.length} templates · ${templates.filter(t => t.changed).length} changed by the shop`}
+        open={openT !== null}
+        panel={template && (
+          <TemplateForm key={openT} record={template} onCancel={closeT}
+            onSaved={t => setTemplates(templates.map(r => (r.kind === t.kind ? t : r)))} />
+        )}>
+        <table className="records templates">
+          <thead><tr><th>Template</th><th>Sizes asked</th><th>Usual route</th><th className="num">Setup</th><th>Status</th></tr></thead>
+          <tbody>
+            {templates.map(t => (
+              <tr key={t.kind} className={openT === t.kind ? 'selected' : ''} onClick={() => setOpenT(t.kind)}>
+                <th scope="row"><button type="button" className="rowkey" data-row={`t:${t.kind}`} aria-pressed={openT === t.kind}>{t.name}</button></th>
+                <td className="sizes">{t.dims.map(d => d.label.toLowerCase()).join(', ')}</td>
+                <td><span className="route">{t.route.map((o, i) => <span key={i} className="chip">{TYPE_NAME[o.machine_type]}</span>)}</span></td>
+                <td className="num">{t.route.reduce((s, o) => s + o.setup_min, 0)} <small>min</small></td>
+                {/* only the exception is printed: a blank means the built-in route */}
+                <td>{t.changed && <span className="label">Changed</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Section>
     </div>
   )

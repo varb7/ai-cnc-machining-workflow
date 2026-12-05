@@ -167,6 +167,51 @@ components:
     backgroundColor: "{colors.plate}"
     padding: "{spacing.s-5}"
     width: "minmax(340px, 400px)"
+  route-chip:
+    textColor: "{colors.ink-2}"
+    typography: "{typography.unit}"
+    padding: "1px 6px"
+  route-chip-running:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.plate}"
+  route-chip-done:
+    backgroundColor: "{colors.sheet}"
+    textColor: "{colors.mute}"
+  segmented-on:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.plate}"
+    height: "36px"
+  chart-lane:
+    backgroundColor: "{colors.plate}"
+    height: "56px"
+  schedule-bar:
+    backgroundColor: "{colors.plate}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "0 7px"
+  schedule-bar-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.plate}"
+  floor-station:
+    backgroundColor: "{colors.plate}"
+    height: "104px"
+  state-tag:
+    textColor: "{colors.mute}"
+    typography: "{typography.label}"
+    padding: "3px 8px"
+  state-tag-running:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.plate}"
+  floor-key:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.plate}"
+    height: "52px"
+    padding: "0 22px"
+  overrun:
+    textColor: "{colors.risk}"
+  part-head:
+    typography: "{typography.headline-sm}"
+    padding: "{spacing.s-5} {spacing.s-5} {spacing.s-3}"
 ---
 
 # Design System: ShopPlan
@@ -261,7 +306,10 @@ The page is a single column capped at 1600px, centred, with a fluid gutter (`gut
 - **Record plate with side panel:** when a record is open, the plate splits into the table and a 340–400px panel on its right, divided by a hairline. Above 1100px the panel stays in view (sticky below the top bar), scrolls within the viewport height with its actions row sticky at its foot, and the table drops the columns the panel shows in full (Controller, Power, Options). At 1100px and below the panel stacks under the table, opened by a 1px ink rule.
 - **Forms:** fields sit in a two-column grid (12px row gap, 16px column gap); wide fields and checkbox sets span both columns; fieldsets open with a mono legend.
 - **Tables on narrow screens:** a record table keeps its columns and scrolls sideways inside the plate.
-- **Breakpoints:** 1100px (side panel stacks); 720px (the top bar wraps and tabs drop to their own 44px row, scrolling horizontally; plate-foot and strip columns stack with hairlines between them; top padding tightens to 32px; the seal shrinks to 96px and tucks closer to the plate).
+- **Machine-by-day chart (Schedule):** one 56px lane per machine under a 44px day header, a sticky 148px name column on the left, day columns of equal width; the chart scrolls sideways inside the plate while the names stay put. The chart's foot (a hairline, then one muted sentence on what the axis is) sits at the bottom of the plate, clear of the seal.
+- **Floor stations (Floor log):** one shared grid for every machine, `148px | 1fr | auto` (name, what it is doing, its keys), carried into each row by `subgrid` so the keys line up down the plate. At 1100px and below the keys drop under the state; at 720px each station is one column and every key goes full width.
+- **Part history (Parts):** a list of parts on one plate, each opened by a part head and followed by a ruled table of its past jobs. Every part's table uses the same fixed column widths (Job 16%, Customer 13%, Material 13%, Made 14%, Scrap 6%, Times 38%), so columns line up from part to part. At 720px each job row stacks as a small grid: job and made count on top, customer, material, then the times full width.
+- **Breakpoints:** 1100px (side panel stacks; floor keys drop under the state); 720px (the top bar wraps and tabs drop to their own 44px row, scrolling horizontally; plate-foot and strip columns stack with hairlines between them; top padding tightens to 32px; the seal shrinks to 96px and tucks closer to the plate; Floor log controls and keys grow to 52px; record tables on Schedule, Floor log and Parts stack row by row).
 
 ## Elevation & Depth
 
@@ -338,8 +386,47 @@ A 120px periwinkle disc with a darker periwinkle rim, lying half off the plate's
 ### Plate Foot and Calendar Strip
 A legend strip under or above a plate: a 1px ink rule, then columns each holding a mono label and a short body value in second ink. The Shop page's calendar uses the same strip as its summary.
 
-### Placeholder sketches (not system components)
-Each unbuilt page (Schedule, Jobs, Floor log) currently shows an unlabelled, `aria-hidden` sketch of its future screen inside the plate (a Gantt, a table, floor keys). They are temporary and are deleted as each page is built. Their grids, sizes and dashed border are not part of the system.
+### Route Chips
+A job's route as a row of machine codes in mono (12px, 1px hairline box, 6px side padding, 4px apart), in the order the operations run. The chip says the operation's state by fill, always alongside the job's own status words: waiting is outlined, running is filled ink, done is sheet grey with muted text. On a selected (ink) row the chips invert with it.
+
+### Segmented Filter
+Adjoining 36px buttons sharing their hairline borders, each a word with a mono count beside it ("Open 6", "Late 1", "Closed 1"). The pressed one is filled ink (`aria-pressed`). A filter that names a problem (Late) sets its word and count in late red.
+
+### Drag Order
+A job list in priority order: a mono order number and a six-dot grip at the left of each row. Dragging lifts the row onto the sheet tone with a 1px ink outline; the grip is also a keyboard control (Up and Down move the job one place, Home and End to the top or bottom). The new order is saved at once and the plan is recomputed.
+
+### Machine-by-Day Chart (signature)
+The Schedule's plate. One lane per machine, the lane printed in the 8px dot matrix, so any time with no bar on it reads as idle without a legend.
+- **Day header:** mono day labels at the foot of 44px columns, closed by a 1px ink rule; a Monday column opens with an ink line. The current day's label is in ink.
+- **Marks layer:** day lines (hairline, week lines darker), dashed shift lines, elapsed time printed over in plain plate (the past is not idle), a 1px ink Now line with a filled ink "NOW" tag in the header, and for a selected job a 1px ink Due line with an outlined "DUE" tag.
+- **Bars:** one per operation, 8px inside the lane, square, 1px muted outline on white, holding the job number (mono 12px) and a mono uppercase op line ("OP20"). A running operation is hatched in ink at 135° with its text on white knockouts. A bar of a late job takes a late-red outline and adds the word ("OP20 · LATE", the word in red); at risk takes an amber outline and the word in risk amber. When the bar is too short for both, the op code goes first; when it is too short for the word, the colour goes too, so colour never shows without its word. Bars are buttons with a full spoken label.
+- **Selection:** clicking a bar selects its job: every bar of that job turns solid ink, the rest fade to 32% (70% on hover), so the route reads across machines. The job opens in a side panel.
+- **Key:** at the right of the section head, small swatches each followed by its word: a white bar "planned", a hatched bar "running", dots "idle".
+- **Empty:** with no open jobs, a notice on white floats over the empty lanes.
+
+### Job Panel (Schedule)
+The side panel for a selected job: its number as the headline, the customer as a mono label, Close as a quiet button. A verdict sentence opens it with the status word (Late, At risk, On time) then the planned finish against the due date and the margin. Below, a two-column definition list (Part, Quantity) under an ink rule, then the route as an ordered list: op number, machine chip, what is done, and the planned start and end in muted text. One action: "Edit in Jobs".
+
+### Finish Dates Table
+A record table under the chart in priority order: order, job, customer, due, planned finish, margin, and a status column where the word does the work (late and blocked in red, at risk in amber, on time in second ink). Selecting a row selects the same job on the chart. On phones it stacks to job and status over a one-line summary.
+
+### Floor Station
+One row per machine on the Floor log plate.
+- **Name cell:** the machine code in mono 15px over its name in muted 13px, closed by a hairline on its right.
+- **State:** a mono uppercase tag (1px box, 3px by 8px) then the job, op and part on an 18px line, with a meta line of who, since when, and counts so far. The tag reads Setting up (ink outline), Running (filled ink) or Idle (muted outline).
+- **Idle:** an idle machine prints its state cell in the dot matrix, the words on a white knockout, exactly as idle time looks on the Schedule.
+- **Keys:** Start setup, Start run and Stop as 52px buttons (16px label) for gloves and thumbs, with the operation and operator as 52px selects beside them. Stopping opens an inline form under the row: good, scrap, a note, and the stop key.
+- **Error:** a failed key shows a form error under the keys it names.
+
+### Overrun Mark
+A measured time more than 5% over its estimate is followed by " · 22% over" in risk amber at weight 500, never wrapped. Within 5%, nothing is printed. Used on the Floor log counts and on Parts.
+
+### Part History (Parts)
+- **Part head:** the part name at 22px regular, its rough size in mono 14px ("110 × 32 mm", unit muted), a mono summary ("3 jobs · 2,700 made · last on Fri 30 Oct"), and one secondary key at the right end, "New job from this".
+- **Job rows:** the job number in mono with its revision, a muted line under it ("shipped · due Tue 3 Nov · SAMPLE"), customer, material, made against quantity ("1,500 of 1,500"), scrap, and the times per operation.
+- **Times per operation:** a list, each line an op key in mono ("OP10 L-1") then "setup 41 min · 1.58 min a part", with the overrun mark where it applies. Each phrase is an unbreakable unit; lines break only at the "·". A figure that is still an estimate beside measured ones is followed by "(estimate)" in muted text; an operation that never ran is muted and says "planned, not run yet", or "nothing logged" on a shipped job.
+- **Search:** a search box (every word must match) and two mm boxes for a rough size (within 20%), searching as you type.
+- **Sample marking:** while sample jobs are shown, the sample notice sits above the search and each sample job carries a mono "SAMPLE" label.
 
 ## Do's and Don'ts
 
@@ -354,6 +441,8 @@ Each unbuilt page (Schedule, Jobs, Floor log) currently shows an unlabelled, `ar
 - **Do** give every unit-bearing number a mono unit and right-align it in tabular figures.
 - **Do** print only the exception in a status column; leave the normal state blank.
 - **Do** edit records in a side panel on the plate, with one primary button and a two-step delete.
+- **Do** word every overrun ("22% over") in risk amber, and mark every estimate shown beside measured times as one.
+- **Do** size Floor log keys and controls at 52px for gloves and thumbs.
 
 ### Don't:
 - **Don't** use box shadows, rounded cards or KPI tiles.

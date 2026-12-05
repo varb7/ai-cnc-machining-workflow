@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .db import SessionLocal
+from .services import templates
 
 LATHE = {"make": "fanuc", "dialect": "fanuc_t"}
 MILL = {"make": "fanuc", "dialect": "fanuc_m"}
@@ -253,6 +254,13 @@ HISTORY = [
 # none of them reads as shipped with nothing made
 SHIPPED = {"J-2398": [(52, 1.45)]}
 
+# sample jobs entered from a template, with their sizes, so the template rules have runs to be
+# tuned against
+TEMPLATED = {
+    "J-2367": ("bush", {"D": 30, "d": 16, "L": 42}),
+    "J-2398": ("bush", {"D": 30, "d": 16, "L": 42}),
+}
+
 
 def seed(db: Session) -> bool:
     """Fill an empty shop, and give the sample shop sample jobs. Returns False if nothing was added.
@@ -406,6 +414,8 @@ def _sample_history(db: Session) -> bool:
             job.operations.append(op)
             t = _log_op(op, qty, operators[(n + i) % len(operators)].id, t, s_real, c_real)
         db.add(job)
+    db.flush()
+    _sample_templates(db)
     db.add(models.AppFlag(key="sample_history", value="yes"))
     return True
 
@@ -433,6 +443,19 @@ def _log_op(op: models.Operation, qty: int, who: int, t: datetime, setup: float,
         ),
     ]
     return run_end
+
+
+def _sample_templates(db: Session) -> None:
+    """Mark the TEMPLATED sample jobs as made from a template, with the times its rules give."""
+    for job in db.scalars(select(models.Job).where(models.Job.sample)):
+        if job.job_no not in TEMPLATED or job.template is not None:
+            continue
+        kind, dims = TEMPLATED[job.job_no]
+        times, _, _ = templates.rule_times(kind, dims, job.material, templates.ROUTES[kind])
+        if len(times) != len(job.operations):  # one operation did the whole route
+            times = [(times[0][0], sum(c for _, c in times))]
+        rule = [{"setup_min": s, "cycle_min": round(c, 2)} for s, c in times]
+        job.template = {"kind": kind, "dims": dims, "rule": rule}
 
 
 def _log_shipped(samples: list[models.Job], operators: list[models.Operator]) -> None:

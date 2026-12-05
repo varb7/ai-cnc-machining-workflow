@@ -13,7 +13,7 @@ export function Field({ label, unit, wide, children }: {
 
 /** Number input that keeps an empty box empty (NaN) instead of turning it into 0. Required unless told otherwise. */
 export function NumberInput({ value, onChange, step = 'any', required = true, ...rest }: {
-  value: number; onChange: (n: number) => void; step?: string; min?: number; max?: number; required?: boolean; name?: string; autoFocus?: boolean
+  value: number; onChange: (n: number) => void; step?: string; min?: number; max?: number; required?: boolean; name?: string; autoFocus?: boolean; placeholder?: string
 }) {
   return (
     <input

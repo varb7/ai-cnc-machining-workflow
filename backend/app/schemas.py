@@ -82,6 +82,22 @@ class OperationFields(BaseModel):
     status: Literal["waiting", "running", "done"] = "waiting"
 
 
+TemplateKind = Literal["shaft", "bush", "spacer", "flange", "pin"]
+
+
+class RuleTimes(BaseModel):
+    setup_min: float = Field(ge=0)
+    cycle_min: float = Field(ge=0)
+
+
+class JobTemplate(BaseModel):
+    """The template a job was made from, and the times its rules gave before any tuning."""
+
+    kind: TemplateKind
+    dims: dict[str, float]
+    rule: list[RuleTimes]
+
+
 class JobFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     job_no: str = Field(min_length=1, max_length=30, pattern=r"^\S+$")
@@ -93,6 +109,7 @@ class JobFields(BaseModel):
     material: str = ""
     dia_mm: float | None = Field(default=None, gt=0)  # largest diameter, or width for a milled part
     length_mm: float | None = Field(default=None, gt=0)
+    template: JobTemplate | None = None
     closed: bool = False
     operations: list[OperationFields] = Field(min_length=1)
 
@@ -265,3 +282,78 @@ class Part(BaseModel):
     dia_mm: float | None  # from the newest job that has a size
     length_mm: float | None
     jobs: list[PartJob]
+
+
+# ---- part templates ----
+class TemplateOp(BaseModel):
+    name: str = Field(min_length=1)
+    machine_type: MachineType
+    setup_min: float = Field(ge=0)
+    turn_pct: float = Field(ge=0, le=100)  # this operation's share of the part's turning time
+    drill_pct: float = Field(ge=0, le=100)  # and of its bolt holes
+
+
+class TemplateRoute(BaseModel):
+    route: list[TemplateOp] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _shares_add_up(self):
+        turn = sum(o.turn_pct for o in self.route)
+        drill = sum(o.drill_pct for o in self.route)
+        if abs(turn - 100) > 0.01:
+            raise ValueError(f"The turning shares add up to {turn:g}%; they must make 100%")
+        if drill and abs(drill - 100) > 0.01:
+            raise ValueError(f"The drilling shares add up to {drill:g}%; they must make 100% or 0%")
+        return self
+
+
+class TemplateDim(BaseModel):
+    key: str
+    label: str
+    required: bool
+
+
+class Template(TemplateRoute):
+    kind: TemplateKind
+    name: str
+    dims: list[TemplateDim]
+    changed: bool  # the shop's own route, not the built-in one
+
+
+class EstimateIn(BaseModel):
+    dims: dict[str, float | None]
+    material: str = ""
+
+
+class EstimateOp(BaseModel):
+    name: str
+    machine_type: MachineType
+    machine_id: str  # "" when no active machine fits
+    machine_note: str
+    setup_min: float
+    cycle_min: float
+    rule_setup_min: float
+    rule_cycle_min: float
+
+
+class Tuning(BaseModel):
+    scope: Literal["template", "shop", "none"]
+    jobs: int
+    setup_factor: float
+    cycle_factor: float
+
+
+class Estimate(BaseModel):
+    kind: TemplateKind
+    material_class: str
+    material_label: str
+    dia_mm: float
+    length_mm: float
+    stock_dia_mm: float
+    stock_length_mm: float
+    removed_cm3: float
+    segments: list[tuple[float, float, float, float]]  # z0, z1, outer radius, bore radius
+    holes: tuple[int, float, float] | None  # count, hole circle, hole diameter
+    operations: list[EstimateOp]
+    tuning: Tuning
+    note: str

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { send } from '../../api'
-import { TYPE_NAME, type Job, type Machine, type MachineType, type Operation } from '../../types'
+import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type Operation } from '../../types'
 import { Field, FormActions, NumberInput } from '../shop/fields'
 import { usePanelFocus, useSubmit } from '../../panel'
 import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
+import { TemplatePicker } from './TemplatePicker'
 
 type Props = {
   record: Job; isNew: boolean; machines: Machine[]; customers: string[]
@@ -15,7 +16,7 @@ type Props = {
 const body = (r: Job, closed = r.closed) => ({
   job_no: r.job_no.trim(), customer: r.customer.trim(), part: r.part.trim(), revision: r.revision.trim(),
   quantity: r.quantity, due_date: r.due_date, material: r.material.trim(), closed,
-  dia_mm: r.dia_mm, length_mm: r.length_mm,
+  dia_mm: r.dia_mm, length_mm: r.length_mm, template: r.template ?? null,
   operations: r.operations.map(o => ({
     id: o.id, name: o.name.trim(), machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, status: o.status,
   })),
@@ -37,6 +38,15 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
     const next = [...ops]; [next[i], next[k]] = [next[k], next[i]]; setOps(next)
   }
   const path = `/jobs/${j.id}`
+
+  // a template's estimate fills the size, the route and its times, and is kept with the job to tune the rules later
+  const fromTemplate = (e: Estimate, dims: Record<string, number>, name: string) => setJ(prev => ({
+    ...prev, part: prev.part || name, dia_mm: e.dia_mm, length_mm: e.length_mm,
+    template: { kind: e.kind, dims, rule: e.operations.map(o => ({ setup_min: o.rule_setup_min, cycle_min: o.rule_cycle_min })) },
+    operations: e.operations.map(o => ({
+      ...newOp(), name: o.name, machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, why: o.machine_note,
+    })),
+  }))
 
   const save = () => run(async () => {
     const saved = await send<Job>(isNew ? '/jobs' : path, isNew ? 'POST' : 'PUT', body(j))
@@ -91,6 +101,8 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
         </Field>
       </fieldset>
 
+      {isNew && <TemplatePicker material={j.material} onEstimate={fromTemplate} onClear={() => set({ template: null })} />}
+
       <fieldset className="ops">
         <legend className="label">Operations, in the order they run</legend>
         {ops.map((o, i) => (
@@ -136,6 +148,7 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
             <Field label="Cycle per part" unit="min">
               <NumberInput name={`operations.${i}.cycle_min`} min={0.01} value={o.cycle_min} onChange={n => setOp(i, { cycle_min: n })} />
             </Field>
+            {o.why && <p className={`hint wide${o.machine_id ? '' : ' late'}`}>{o.why}</p>}
           </div>
         ))}
         <div className="op-foot">

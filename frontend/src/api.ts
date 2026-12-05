@@ -11,9 +11,11 @@ const FIELD: Record<string, string> = {
   job_no: 'Job no.', customer: 'Customer', part: 'Part', revision: 'Revision', quantity: 'Quantity',
   due_date: 'Due date', material: 'Material', operations: 'Operations', 'operations.name': 'Operation',
   'operations.machine_id': 'Machine', 'operations.setup_min': 'Setup time', 'operations.cycle_min': 'Cycle time',
+  route: 'Route', 'route.name': 'Operation', 'route.machine_type': 'Machine type', 'route.setup_min': 'Setup time',
+  'route.turn_pct': 'Turning share', 'route.drill_pct': 'Drilling share',
 }
 // a problem inside one item of a list is named after the item, e.g. "OP20 cycle time must be ..."
-const ITEM: Record<string, (i: number) => string> = { operations: i => `OP${(i + 1) * 10}` }
+const ITEM: Record<string, (i: number) => string> = { operations: i => `OP${(i + 1) * 10}`, route: i => `OP${(i + 1) * 10}` }
 
 // the validation library's wording -> the shop's
 const WORDING: [RegExp, string][] = [
@@ -45,7 +47,8 @@ function readable(detail: unknown): ApiError {
         const loc = locs[n]
         const path = loc.filter(x => typeof x === 'string').join('.')
         const msg = WORDING.reduce((m, [re, to]) => m.replace(re, to), p.msg)
-        let field = FIELD[path] ?? path.replaceAll('_', ' ').replaceAll('.', ' ')
+        // a template size's message already names the size
+        let field = path.startsWith('dims.') ? '' : FIELD[path] ?? path.replaceAll('_', ' ').replaceAll('.', ' ')
         const i = loc.findIndex(x => typeof x === 'number')
         const item = i > 0 && i < loc.length - 1 && ITEM[loc[i - 1]]
         if (item) field = `${item(loc[i] as number)} ${field.toLowerCase()}`

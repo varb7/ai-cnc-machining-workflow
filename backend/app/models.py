@@ -37,6 +37,14 @@ class AppFlag(Base):
     value: Mapped[str]
 
 
+class PartTemplate(Base):
+    """The shop's own route for a simple-part template; a kind with no row uses the built-in route."""
+
+    __tablename__ = "part_templates"
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)  # shaft | bush | ...
+    route: Mapped[list] = mapped_column(JSON)
+
+
 class ShopCalendar(Base):
     """One row (id 1): the whole shop works one calendar."""
 
@@ -66,6 +74,9 @@ class Job(Base):
     dia_mm: Mapped[float | None]
     length_mm: Mapped[float | None]
     rank: Mapped[int]  # priority: 0 runs first; the planner sets it by dragging the list
+    # made from a part template: {kind, dims, rule: [{setup_min, cycle_min}] per operation}, so the
+    # rules can be tuned against what the job really took
+    template: Mapped[dict | None] = mapped_column(JSON)
     closed: Mapped[bool] = mapped_column(default=False)  # shipped or cancelled
     sample: Mapped[bool] = mapped_column(default=False)  # made up by app.seed
     operations: Mapped[list["Operation"]] = relationship(

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-05T12:12:22+00:00",
+  "generatedAt": "2026-12-05T19:18:38+00:00",
   "title": "Design System: ShopPlan",
   "extensions": {
     "colorMeta": {
@@ -309,12 +309,12 @@
       {
         "name": "panel-stack",
         "value": "1100px",
-        "purpose": "At and below, the side panel stacks under its table; above, it sits beside it and the table hides Controller, Power and Options."
+        "purpose": "At and below, the side panel stacks under its table; above, it sits beside it and the table hides Controller, Power and Options. Floor log keys drop under the machine state."
       },
       {
         "name": "compact",
         "value": "720px",
-        "purpose": "Top bar wraps, tabs take their own row, strips and foot columns stack, seal shrinks."
+        "purpose": "Top bar wraps, tabs take their own row, strips and foot columns stack, seal shrinks. Floor log controls and keys grow to 52px; Schedule, Floor log and Parts tables stack row by row."
       }
     ]
   },
@@ -414,6 +414,46 @@
       "description": "Legend strip under the plate: ink rule, columns of mono label plus body value, hairline dividers.",
       "html": "<div class=\"ds-foot\"><div><span class=\"ds-label\">Status</span><p>Not available yet</p></div><div><span class=\"ds-label\">Arrives with</span><p>The scheduler</p></div></div>",
       "css": ".ds-label{font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-top:1px solid var(--ink,#16181a);font-family:var(--font,system-ui,sans-serif)}.ds-foot div{padding:12px 24px 0 0}.ds-foot div+div{padding-left:24px;border-left:1px solid var(--hair,#c9c7c4)}.ds-foot p{margin:4px 0 0;color:var(--ink-2,#4b4e53);max-width:46ch;line-height:1.55}"
+    },
+    {
+      "name": "Route Chips",
+      "kind": "custom",
+      "refersTo": "route-chip",
+      "description": "A job's route as mono machine codes; fill says the operation's state: outlined waiting, ink running, grey done.",
+      "html": "<span class=\"ds-route\"><span class=\"ds-chip ds-done\">L-4</span><span class=\"ds-chip ds-run\">V-1</span><span class=\"ds-chip\">V-2</span></span>",
+      "css": ".ds-route{display:inline-flex;gap:4px}.ds-chip{padding:1px 6px;border:1px solid #c9c7c4;font:500 12px/1.5 var(--mono,ui-monospace,monospace);letter-spacing:.04em;color:#4b4e53}.ds-run{background:#16181a;border-color:#16181a;color:#fff}.ds-done{background:#f5f4f6;border-color:#f5f4f6;color:#6b6e73}"
+    },
+    {
+      "name": "Schedule Bar",
+      "kind": "custom",
+      "refersTo": "schedule-bar",
+      "description": "One operation in a machine lane of dots: white planned, ink-hatched running, solid ink when its job is selected; late and at-risk add a coloured outline and the word.",
+      "html": "<div class=\"ds-lane\"><span class=\"ds-bar\"><b>J-2404</b><i>OP10</i></span><span class=\"ds-bar ds-late\"><b>J-2401</b><i>OP20 · <em>Late</em></i></span></div>",
+      "css": ".ds-lane{position:relative;display:flex;gap:16px;height:56px;padding:8px;background:radial-gradient(#cfcdd2 1px,transparent 1.3px) 0 0/8px 8px}.ds-bar{display:flex;flex-direction:column;justify-content:center;padding:0 7px;width:150px;border:1px solid #6b6e73;background:#fff}.ds-bar b{font:500 12px/1.25 var(--mono,ui-monospace,monospace)}.ds-bar i{font:500 11px/1.25 var(--mono,ui-monospace,monospace);font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:#6b6e73}.ds-bar em{font-style:normal;color:#b42a17}.ds-late{border-color:#b42a17}"
+    },
+    {
+      "name": "Floor Station",
+      "kind": "custom",
+      "refersTo": "floor-station",
+      "description": "A machine row on the Floor log: code, a state tag and what it is doing, and 52px keys for gloves.",
+      "html": "<div class=\"ds-st\"><span class=\"ds-code\">L-4</span><span><span class=\"ds-tag\">Running</span> J-2402 OP10</span><button class=\"ds-key\">Stop run</button></div>",
+      "css": ".ds-st{display:grid;grid-template-columns:100px 1fr auto;align-items:center;gap:24px;min-height:104px;padding-right:24px;background:#fff;border-bottom:1px solid #e4e2df}.ds-code{padding:16px;font:500 15px var(--mono,ui-monospace,monospace)}.ds-tag{padding:3px 8px;background:#16181a;color:#fff;font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase}.ds-key{height:52px;padding:0 22px;border:0;background:#16181a;color:#fff;font:500 16px var(--font,system-ui,sans-serif)}"
+    },
+    {
+      "name": "Overrun Mark",
+      "kind": "custom",
+      "refersTo": "overrun",
+      "description": "A measured time more than 5% over its estimate, worded in risk amber and never wrapped.",
+      "html": "<span class=\"ds-t\">setup 55 min<span class=\"ds-over\"> · 22% over</span></span>",
+      "css": ".ds-t{font:400 14px var(--font,system-ui,sans-serif);color:#4b4e53}.ds-over{font-weight:500;color:#8a5a00;white-space:nowrap}"
+    },
+    {
+      "name": "Part Head",
+      "kind": "custom",
+      "refersTo": "part-head",
+      "description": "A quote line for one part: name, mono size, mono summary, and one key to start a repeat order.",
+      "html": "<div class=\"ds-ph\"><h3>Gear blank</h3><span class=\"ds-sz\">110 × 32 <small>mm</small></span><span class=\"ds-sum\">3 jobs · 2,700 made</span><button class=\"ds-btn\">New job from this</button></div>",
+      "css": ".ds-ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:24px 24px 12px;background:#fff}.ds-ph h3{margin:0;font:400 22px/1.2 var(--font,system-ui,sans-serif)}.ds-sz{font:500 14px var(--mono,ui-monospace,monospace)}.ds-sz small{font-size:11px;color:#6b6e73}.ds-sum{font:500 11px var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:#6b6e73}.ds-btn{margin-left:auto;height:36px;padding:0 14px;border:1px solid #16181a;background:none;font:500 14px var(--font,system-ui,sans-serif)}"
     }
   ],
   "narrative": {
@@ -474,7 +514,9 @@
       "Do keep motion on the house ease and switch it off under `prefers-reduced-motion`.",
       "Do give every unit-bearing number a mono unit and right-align it in tabular figures.",
       "Do print only the exception in a status column; leave the normal state blank.",
-      "Do edit records in a side panel on the plate, with one primary button and a two-step delete."
+      "Do edit records in a side panel on the plate, with one primary button and a two-step delete.",
+      "Do word every overrun (\"22% over\") in risk amber, and mark every estimate shown beside measured times as one.",
+      "Do size Floor log keys and controls at 52px for gloves and thumbs."
     ],
     "donts": [
       "Don't use box shadows, rounded cards or KPI tiles.",

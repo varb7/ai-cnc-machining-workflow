@@ -18,8 +18,8 @@ What was built, step by step, and why. Newest at the bottom. Decisions that chan
 | 8 | Floor log | Done |
 | 9 | CI (GitHub Actions) and daily database backup | Done |
 | 10 | Part history and search | Done |
-| 11 | Templates for simple parts | Next |
-| 12 | Files on a job + 3D viewer (STEP/IGES) | |
+| 11 | Templates for simple parts | Done |
+| 12 | Files on a job + 3D viewer (STEP/IGES) | Next |
 | 13 | Fanuc backplot + cycle time into the scheduler (lathe, then VMC) | |
 | 14 | G-code editor with live redraw, then part-change preview | |
 
@@ -298,3 +298,52 @@ Ceiling notes not taken: mark the source row on the page, dot matrix for operati
 
 **Left for later:** the program used for each job (once programs exist, Phase 3); averaging times over several past jobs instead of taking the newest; searching by drawing number (no such field yet).
 
+
+## Step 11: Templates for simple parts (2026-12-05)
+
+**What:** a new job can start from a template for a shaft, bush, spacer, flange or pin. Type in the sizes and get a 3D sketch you can turn, plus the usual route with machines picked by size and times worked out from cutting rules and tuned by the shop's own logged jobs.
+
+**Decisions (asked):** the templates live in the New job form; the sketch is a real 3D one (three.js, loaded only once a template is picked); times come from cutting rules tuned by history; routes are built in, and the shop can edit them.
+
+**Backend:**
+- `app/services/templates.py` holds the sizes each shape asks for, the built-in routes, and the material classes, worked out from the material text. Each class has a removal rate and cutting speed; anything unrecognised is taken as carbon steel.
+  - The profile is checked for sensible sizes, e.g. a bore smaller than the outside diameter.
+  - Stock: the next standard bar at least 2 mm over the largest diameter, and the length plus 5 mm.
+  - Rule times: roughing from the volume removed, finishing from the turned area, drilling per hole, plus handling. Each operation gets its share of these.
+- `part_templates` (the shop's own routes) and `jobs.template` (the template's kind, its sizes and its rule times, kept for tuning later). Migration `7f3b5fa20d5a`.
+- API:
+  - `GET /api/templates`.
+  - `PUT /api/templates/{kind}` saves the shop's own route; each op's shares of turning and of drilling must add up to 100%, and drilling may be 0%.
+  - `DELETE /api/templates/{kind}` goes back to the built-in route.
+  - `POST /api/templates/{kind}/estimate` returns the profile, the stock, the volume cut away, and each operation's machine with the reason it was picked, its rule time and its tuned time.
+- Machine pick: the smallest active machine of the right type that takes the part. Bar-fed lathes come first while the bar fits. A limit missing from a machine's record counts as no limit. When no machine fits, the operation is left without one and says why.
+- Tuning: real setup and cycle against the rule times stored on closed jobs, as a median ratio clamped to 0.5–2.5. It uses jobs from this template when there are any, otherwise jobs from all templates, otherwise none, and the note says which.
+- Sample data: the two Bonnet bush jobs carry bush template data, so the tuning has history to show.
+
+**Frontend:**
+- `TemplatePicker` in the New job form: pick a shape, then its size boxes.
+  - The estimate is asked for 300 ms after the last key.
+  - The 3D sketch (`components/Sketch3D.tsx`) is a white revolved part with ink edges and the holes filled in ink. Drag turns it; it redraws only when moved.
+  - Caption: size, stock and material, volume cut away. A note says where the times came from.
+  - Each answer fills in the part name (if empty), the size, and the operations; each operation shows a line on why its machine was picked.
+  - A size error is shown in words and the sketch asks for the size to be fixed.
+- Shop tab: a "Part templates" table (sizes asked, usual route as machine-type chips, total setup, "Changed").
+  - Its side panel edits the route and shows the share sums with "must make 100%".
+  - "Back to the built-in route" appears only on a changed template.
+
+**Checked:**
+- Backend: 50 tests (14 new: profiles and size errors, stock, rule times, machine pick and refusal, tuning scope, route save and reset, the stored template), ruff, format, and `alembic check`.
+- Frontend: tsc and oxlint clean.
+- Every state captured in `.impeccable/review/tpl-*.png` and `shop-template*.png`: none, bush, flange (holes to V-2), shaft, pin at 390 px, size error, 1024 px, the Shop table and its panel.
+- Fixed from those looks:
+  - the sketch at 1024 px was too tall (now capped at 340 px);
+  - the size-error state said "Drawing…";
+  - grey sizes text was hard to read on the selected row;
+  - the sketch was too small and flat (relit, moved closer).
+
+**Left for later:**
+- Tapers, threads, grooves and keyways (the shapes are steps and bores only).
+- Parts that are not round (blocks, plates).
+- Feeds and speeds per machine rather than per material class.
+- Tuning per material.
+- Showing the template's sizes again when an existing job is opened.

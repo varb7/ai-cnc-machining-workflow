@@ -53,6 +53,7 @@ export type Job = {
   material: string
   dia_mm: number | null // rough size: largest diameter (or width of a milled part)
   length_mm: number | null
+  template?: JobTemplate | null // the template it was made from, with the rules' own times
   rank: number // 0 runs first
   closed: boolean
   sample: boolean
@@ -145,3 +146,24 @@ export type PartJob = {
 }
 
 export type Part = { part: string; dia_mm: number | null; length_mm: number | null; jobs: PartJob[] }
+
+// part templates: GET /api/templates, POST /api/templates/{kind}/estimate
+export type TemplateKind = 'shaft' | 'bush' | 'spacer' | 'flange' | 'pin'
+export type JobTemplate = { kind: TemplateKind; dims: Record<string, number>; rule: { setup_min: number; cycle_min: number }[] }
+export type TemplateOp = { name: string; machine_type: MachineType; setup_min: number; turn_pct: number; drill_pct: number }
+export type Template = {
+  kind: TemplateKind; name: string; dims: { key: string; label: string; required: boolean }[]
+  route: TemplateOp[]; changed: boolean // the shop's own route, not the built-in one
+}
+export type EstimateOp = {
+  name: string; machine_type: MachineType; machine_id: string; machine_note: string
+  setup_min: number; cycle_min: number; rule_setup_min: number; rule_cycle_min: number
+}
+export type Estimate = {
+  kind: TemplateKind; material_class: string; material_label: string
+  dia_mm: number; length_mm: number; stock_dia_mm: number; stock_length_mm: number; removed_cm3: number
+  segments: [number, number, number, number][]; holes: [number, number, number] | null
+  operations: EstimateOp[]
+  tuning: { scope: 'template' | 'shop' | 'none'; jobs: number; setup_factor: number; cycle_factor: number }
+  note: string
+}
