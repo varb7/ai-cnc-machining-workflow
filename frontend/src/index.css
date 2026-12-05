@@ -444,6 +444,8 @@ a.btn { text-decoration: none; }
 .tpl > .wide { grid-column: 1 / -1; }
 /* the part sits on the sheet's tone, held by a hairline: white part, ink edges */
 .sketch { position: relative; width: 100%; aspect-ratio: 16 / 10; max-height: 340px; background: var(--sheet); border: 1px solid var(--hair); }
+.sketch.empty { background: var(--plate) radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 8px 8px; }
+.sketch.empty .sketch-wait span { padding: 2px var(--s-2); background: var(--plate); }
 .sketch3d { position: absolute; inset: 0; cursor: grab; touch-action: none; }
 .sketch3d:active { cursor: grabbing; }
 .sketch3d canvas { display: block; }
@@ -454,8 +456,58 @@ a.btn { text-decoration: none; }
 .tpl .hint.drag { margin-top: calc(-1 * var(--s-2)); }
 .hint.late, .op-foot .off { color: var(--late); }
 .records.templates td.sizes { min-width: 260px; white-space: normal; color: var(--ink-2); }
+.records.templates .chip { text-transform: uppercase; }
 .records.templates tr.selected td.sizes { color: #a9abb0; }
 .records.templates .rowkey { font-weight: 400; }
+
+/* ---- files of a part ---- */
+.files-set { padding-top: var(--s-4); border-top: 1px solid var(--hair-2); }
+.files { display: grid; gap: var(--s-2); }
+.files.over { outline: 1px dashed var(--ink); outline-offset: var(--s-1); }
+.files-head h4 { margin: 0; color: var(--ink); }
+.files-head .ph { white-space: nowrap; }
+.files-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.file-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hair-2); }
+.file-list li {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--s-3);
+  padding: var(--s-2) 0; border-bottom: 1px solid var(--hair-2);
+}
+.file-list .chip { justify-self: start; }
+.file-name { padding: 0; border: 0; background: none; font: inherit; font-size: 14px; color: var(--ink); text-align: left; overflow-wrap: anywhere; cursor: pointer; text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 3px; }
+.file-name:hover { text-decoration-color: var(--ink); }
+.file-meta { display: flex; gap: var(--s-3); font: 500 11px/1.4 var(--mono); letter-spacing: 0.04em; color: var(--mute); white-space: nowrap; }
+.file-meta .file-rev { color: var(--ink-2); text-transform: uppercase; }
+.file-acts { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--s-1); margin-left: calc(-1 * 14px); }
+.file-acts .btn { height: 30px; font-size: 13px; }
+.file-confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); padding-left: 14px; font-size: 13px; color: var(--ink); }
+.file-confirm .ph { display: inline-flex; white-space: nowrap; }
+/* no files yet prints as the dot matrix, like any empty space; the words sit on plate */
+.file-list li.file-none { display: block; padding: var(--s-4) var(--s-3); font-size: 13px; color: var(--mute); background: radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 8px 8px; }
+.files-other { margin: var(--s-2) 0 0; }
+.files .hint.added { margin: 0; color: var(--ink-2); }
+.part > .files { padding: 0 var(--s-5) var(--s-3); }
+.part > .files .file-list li { grid-template-columns: 46px minmax(0, 1fr) auto auto; }
+.part > .files .file-acts { grid-column: auto; margin-left: 0; }
+
+/* the 3D view of a STEP or IGES file: the page dims, the model sits on the sheet like a sketch */
+.viewer { width: min(1200px, calc(100vw - 2 * var(--s-5))); height: min(860px, calc(100dvh - 2 * var(--s-5))); max-width: none; max-height: none; padding: var(--s-5); border: 1px solid var(--ink); background: var(--plate); color: var(--ink); }
+.viewer::backdrop { background: rgb(22 24 26 / 0.45); }
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-3); margin-bottom: var(--s-4); }
+.viewer-head h3 { margin: 0; font-size: 22px; font-weight: 400; overflow-wrap: anywhere; }
+.viewer-head a.btn { margin-left: auto; }
+.model { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--s-3); margin: 0; }
+.model3d { position: relative; min-height: 0; background: var(--sheet); border: 1px solid var(--hair); cursor: grab; }
+.model3d:active { cursor: grabbing; }
+.model3d canvas { display: block; }
+.model3d.empty { cursor: default; background: var(--plate) radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 8px 8px; }
+.model3d.empty .sketch-wait span { padding: 2px var(--s-2); background: var(--plate); max-width: 52ch; }
+/* a file that will not read is a fault, not an idle sheet: the form-error sentence on plain plate */
+.model3d.failed { display: grid; place-items: center; padding: var(--s-5); background: var(--plate); cursor: default; }
+.model-error { max-width: 60ch; font-size: 14px; overflow-wrap: anywhere; }
+.model-error strong { margin-right: var(--s-1); font: 500 11px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.model .sketch-cap { margin: 0; }
+.model .sketch-cap .drag { color: var(--mute); margin-left: auto; }
 
 @media (max-width: 1100px) {
   /* the keys go under what the machine is doing */
@@ -470,6 +522,13 @@ a.btn { text-decoration: none; }
 }
 
 @media (max-width: 720px) {
+  /* files: the name gets the row, size and date go under it; the 3D view takes the whole screen */
+  .file-list li { grid-template-columns: 46px minmax(0, 1fr); }
+  .file-meta { grid-column: 2; }
+  .viewer { width: 100vw; height: 100dvh; margin: 0; padding: var(--s-4); border: 0; }
+  .viewer-head :is(h3, .label) { flex-basis: 100%; }
+  .viewer-head a.btn { margin-left: 0; }
+  .model .sketch-cap .drag { margin-left: 0; }
   .top { flex-wrap: wrap; height: auto; gap: 0 var(--s-4); padding-top: var(--s-2); }
   .wordmark { height: 40px; }
   .tabs { order: 3; flex-basis: 100%; margin: 0 calc(var(--s-3) * -1); height: 44px; }

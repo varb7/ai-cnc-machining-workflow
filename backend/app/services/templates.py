@@ -61,7 +61,7 @@ MATERIALS = {
     "cast_iron": ("cast iron", 25, 150),
 }
 _KEYWORDS = [  # first match wins
-    ("stainless", r"\bss\b|stainless|\b30[34]\b|\b316l?\b|\b410\b|\b17-?4"),
+    ("stainless", r"\bss\b|stainless|\b(aisi|sus) ?(30[34]|316l?|410)\b|\b316l\b|\b17-?4 ?ph\b"),
     ("aluminium", r"\bal\b|alum|\b60[68]1\b|\b70[57]5\b|\bha?e?30\b"),
     ("brass", r"brass|bronze|\bcuzn|\bgunmetal"),
     ("cast_iron", r"cast iron|\bci\b|\bfg ?[0-9]|\bsg ?[0-9]|grey iron"),
@@ -83,9 +83,18 @@ BARS = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 30, 32, 36, 40, 45, 50, 55, 60
         90, 100, 110, 120, 130, 140, 150, 160, 180, 200, 220, 250, 280, 300, 350, 400]  # fmt: skip
 
 
-def material_class(material: str) -> str:
+def _match(material: str) -> str | None:
     text = material.lower()
-    return next((cls for cls, pat in _KEYWORDS if re.search(pat, text)), "carbon")
+    return next((cls for cls, pat in _KEYWORDS if re.search(pat, text)), None)
+
+
+def material_class(material: str) -> str:
+    return _match(material) or "carbon"
+
+
+def material_known(material: str) -> bool:
+    """False when the text names no material the rules know (it is then timed as carbon steel)."""
+    return _match(material) is not None
 
 
 class SizeError(ValueError):
@@ -204,6 +213,7 @@ def work(sh: Shape, cls: str) -> Work:
         n, _, hole = sh.holes
         rpm = DRILL_SPEED * vc * 1000 / (math.pi * hole)
         drill = n * ((sh.hole_depth + 3) / (DRILL_FEED * rpm) * CUT_OVERHEAD + 0.15)
+        removed += n * math.pi * (hole / 2) ** 2 * sh.hole_depth / 1000  # reported, not turned
     return Work(turn, drill, removed)
 
 

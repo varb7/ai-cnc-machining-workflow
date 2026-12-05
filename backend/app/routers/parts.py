@@ -5,7 +5,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from .. import models, schemas
+from .. import files, models, schemas
 from ..services.progress import progress
 from .shop import DB
 
@@ -72,13 +72,19 @@ def search_parts(
     groups: dict[str, list[models.Job]] = {}
     for job in db.scalars(select(models.Job)):
         if _matches(job, words) and _near(job.dia_mm, dia) and _near(job.length_mm, length):
-            groups.setdefault(job.part.strip().lower(), []).append(job)
+            groups.setdefault(files.part_key(job.part), []).append(job)
 
     def when(j: schemas.PartJob):  # last time it was on a machine, else when it was due
         return j.last_logged or datetime.combine(j.due_date, datetime.min.time())
 
+    stored: dict[str, list[models.PartFile]] = {}
+    if groups:
+        q = select(models.PartFile).where(models.PartFile.part_key.in_(groups))
+        for f in sorted(db.scalars(q), key=lambda f: (f.rev_key, f.uploaded_at), reverse=True):
+            stored.setdefault(f.part_key, []).append(f)
+
     parts = []
-    for jobs in groups.values():
+    for key, jobs in groups.items():
         rows = sorted((_job(j, now) for j in jobs), key=when, reverse=True)
         newest = sorted(jobs, key=lambda j: j.due_date or date.min, reverse=True)
         sized = next((j for j in newest if j.dia_mm or j.length_mm), None)
@@ -88,6 +94,7 @@ def search_parts(
                 dia_mm=sized.dia_mm if sized else None,
                 length_mm=sized.length_mm if sized else None,
                 jobs=rows,
+                files=stored.get(key, []),
             )
         )
 

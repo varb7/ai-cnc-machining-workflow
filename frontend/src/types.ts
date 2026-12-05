@@ -145,7 +145,11 @@ export type PartJob = {
   operations: PartOp[]
 }
 
-export type Part = { part: string; dia_mm: number | null; length_mm: number | null; jobs: PartJob[] }
+// files of a part and revision: GET/POST /api/files, GET /api/files/{id}/content
+export type FileKind = 'step' | 'iges' | 'pdf' | 'other'
+export type PartFile = { id: number; part: string; revision: string; name: string; kind: FileKind; size: number; uploaded_at: string }
+
+export type Part = { part: string; dia_mm: number | null; length_mm: number | null; jobs: PartJob[]; files: PartFile[] }
 
 // part templates: GET /api/templates, POST /api/templates/{kind}/estimate
 export type TemplateKind = 'shaft' | 'bush' | 'spacer' | 'flange' | 'pin'

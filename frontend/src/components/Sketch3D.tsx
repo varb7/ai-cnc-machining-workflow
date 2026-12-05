@@ -1,14 +1,9 @@
 import { useEffect, useRef } from 'react'
 import {
-  AmbientLight, BufferGeometry, CylinderGeometry, DirectionalLight, DoubleSide, EdgesGeometry, Group, LatheGeometry,
-  LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Scene, Sphere,
-  Vector2, Vector3, WebGLRenderer, Box3,
+  CylinderGeometry, DoubleSide, EdgesGeometry, Group, LatheGeometry, LineBasicMaterial, LineSegments, Mesh,
+  MeshBasicMaterial, MeshLambertMaterial, Vector2,
 } from 'three'
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-
-// the plate's own colours: a white part, drawn in ink lines, its holes filled in ink
-const INK = 0x16181a
-const PAPER = 0xffffff
+import { INK, PAPER, mountStage } from './stage3d'
 
 export type Profile = {
   segments: [z0: number, z1: number, ro: number, ri: number][] // revolved about the axis, from z = 0
@@ -30,6 +25,7 @@ function outline(segments: Profile['segments']) {
   return pts
 }
 
+/** A white part in ink lines, its holes filled in ink. */
 function part({ segments, holes, holeDepth }: Profile) {
   const group = new Group()
   const body = new LatheGeometry(outline(segments), 96)
@@ -50,60 +46,9 @@ function part({ segments, holes, holeDepth }: Profile) {
   return group
 }
 
-/** A turnable 3D sketch of a revolved part. Draws only when it changes: no loop running in the background. */
+/** A turnable 3D sketch of a revolved part. */
 export default function Sketch3D({ profile, label }: { profile: Profile; label: string }) {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = box.current
-    if (!el) return
-    const renderer = new WebGLRenderer({ antialias: true, alpha: true })
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    el.append(renderer.domElement)
-    renderer.domElement.setAttribute('aria-hidden', 'true')
-
-    const scene = new Scene()
-    scene.add(new AmbientLight(PAPER, 1.5))
-    const sun = new DirectionalLight(PAPER, 2.2)
-    sun.position.set(-1, 2.5, 2)
-    scene.add(sun)
-    const model = part(profile)
-    scene.add(model)
-
-    const sphere = new Box3().setFromObject(model).getBoundingSphere(new Sphere())
-    const camera = new PerspectiveCamera(26, 1, 1, sphere.radius * 40)
-    const dist = sphere.radius / Math.sin((26 * Math.PI) / 360) * 0.78
-    camera.position.copy(new Vector3(0.9, 0.75, 1.5).normalize().multiplyScalar(dist).add(sphere.center))
-    const controls = new OrbitControls(camera, renderer.domElement)
-    controls.target.copy(sphere.center)
-    controls.enablePan = false
-    controls.minDistance = dist * 0.5
-    controls.maxDistance = dist * 2.5
-    const draw = () => renderer.render(scene, camera)
-    controls.addEventListener('change', draw)
-    controls.update()
-
-    const fit = () => {
-      const w = el.clientWidth, h = el.clientHeight
-      renderer.setSize(w, h)
-      camera.aspect = w / h
-      camera.updateProjectionMatrix()
-      draw()
-    }
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    fit()
-    return () => {
-      ro.disconnect()
-      controls.dispose()
-      model.traverse(o => {
-        if (o instanceof Mesh || o instanceof LineSegments) {
-          ;(o.geometry as BufferGeometry).dispose()
-          ;(o.material as { dispose(): void }).dispose()
-        }
-      })
-      renderer.dispose()
-      renderer.domElement.remove()
-    }
-  }, [profile])
+  useEffect(() => (box.current ? mountStage(box.current, part(profile)) : undefined), [profile])
   return <div ref={box} className="sketch3d" role="img" aria-label={label} />
 }

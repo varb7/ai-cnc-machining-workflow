@@ -11,3 +11,6 @@ dist/
 # Local data
 *.db
 backups/
+
+# Uploaded part files (backend/files/)
+backend/files/

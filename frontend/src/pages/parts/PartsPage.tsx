@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
+import { Files } from '../../components/Files'
 import { Plate } from '../../components/Plate'
 import type { Part, PartJob, PartOp } from '../../types'
 import { Dur, Over } from '../floor/Station'
@@ -166,6 +167,7 @@ export function PartsPage() {
                     </span>
                     <button className="btn" type="button" onClick={() => newJobFrom(p)}>New job from this</button>
                   </div>
+                  {p.files.length > 0 && <Files part={p.part} revision="" files={p.files} />}
                   <table className="records history">
                     <thead>
                       <tr><th>Job</th><th>Customer</th><th>Material</th><th className="num">Made</th><th className="num">Scrap</th><th>Times per operation</th></tr>

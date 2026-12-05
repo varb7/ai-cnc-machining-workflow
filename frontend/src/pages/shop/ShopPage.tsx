@@ -144,7 +144,7 @@ export function ShopPage() {
             {templates.map(t => (
               <tr key={t.kind} className={openT === t.kind ? 'selected' : ''} onClick={() => setOpenT(t.kind)}>
                 <th scope="row"><button type="button" className="rowkey" data-row={`t:${t.kind}`} aria-pressed={openT === t.kind}>{t.name}</button></th>
-                <td className="sizes">{t.dims.map(d => d.label.toLowerCase()).join(', ')}</td>
+                <td className="sizes">{t.dims.map(d => d.label[0].toLowerCase() + d.label.slice(1)).join(', ')}</td>
                 <td><span className="route">{t.route.map((o, i) => <span key={i} className="chip">{TYPE_NAME[o.machine_type]}</span>)}</span></td>
                 <td className="num">{t.route.reduce((s, o) => s + o.setup_min, 0)} <small>min</small></td>
                 {/* only the exception is printed: a blank means the built-in route */}

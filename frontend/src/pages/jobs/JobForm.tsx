@@ -5,6 +5,7 @@ import { Field, FormActions, NumberInput } from '../shop/fields'
 import { usePanelFocus, useSubmit } from '../../panel'
 import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
 import { TemplatePicker } from './TemplatePicker'
+import { Files } from '../../components/Files'
 
 type Props = {
   record: Job; isNew: boolean; machines: Machine[]; customers: string[]
@@ -156,6 +157,10 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
           <p>Machine time <strong>{fmtHours(total)}{Number.isFinite(total) && ' h'}</strong>{setup > 0 && <> · setup {fmtHours(setup)} h</>}</p>
         </div>
       </fieldset>
+
+      <section className="files-set" aria-label="Drawings and models">
+        <Files part={j.part} revision={j.revision} />
+      </section>
 
       <FormActions isNew={isNew} toggle={stored.closed ? 'Reopen job' : 'Close job'} instead="close it once it has shipped"
         busy={busy} what={stored.job_no} onCancel={onCancel} onToggle={toggleClosed} onDelete={remove} />

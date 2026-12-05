@@ -275,6 +275,20 @@ class PartJob(BaseModel):
     operations: list[PartOp]
 
 
+FileKind = Literal["step", "iges", "pdf", "other"]
+
+
+class PartFile(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    part: str
+    revision: str
+    name: str
+    kind: FileKind
+    size: int
+    uploaded_at: datetime
+
+
 class Part(BaseModel):
     """Every job of one part number, newest first."""
 
@@ -282,6 +296,7 @@ class Part(BaseModel):
     dia_mm: float | None  # from the newest job that has a size
     length_mm: float | None
     jobs: list[PartJob]
+    files: list[PartFile] = []  # every revision's, newest revision first
 
 
 # ---- part templates ----

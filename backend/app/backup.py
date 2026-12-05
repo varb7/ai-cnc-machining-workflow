@@ -1,4 +1,5 @@
-"""Daily copy of the database to backend/backups/, keeping the last 14 (PLANNING.md decision log).
+"""Daily copy of the database to backend/backups/, keeping the last 14 (PLANNING.md decision log),
+and of new files in the file store to backend/backups/files/ (kept for good).
 
 The backend makes the copy itself while it runs: once at start and then once a day. To make one
 by hand: `uv run python -m app.backup`. To restore: stop the backend and copy a backup over
@@ -7,11 +8,13 @@ shopplan.db.
 
 import asyncio
 import logging
+import shutil
 import sqlite3
 from datetime import date
 from pathlib import Path
 
 from .db import DB_PATH
+from .files import FILES_DIR
 
 BACKUPS = DB_PATH.parent / "backups"
 KEEP = 14
@@ -44,6 +47,25 @@ def backup(
     return out
 
 
+def backup_files(store: Path = FILES_DIR, folder: Path = BACKUPS / "files") -> int:
+    """Copies files not yet in the backup; never removes one, so a file taken off a part stays."""
+    copied = 0
+    if not store.exists():
+        return copied
+    for src in store.rglob("*"):
+        if not src.is_file() or src.suffix == ".part":  # .part: an upload still arriving
+            continue
+        out = folder / src.relative_to(store)
+        if out.exists() and out.stat().st_size == src.stat().st_size:
+            continue
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, out)
+        copied += 1
+    if copied:
+        log.info("%d new files backed up to %s", copied, folder)
+    return copied
+
+
 async def daily():
     """Runs beside the app; a failed copy is logged and tried again the next hour."""
     while True:
@@ -51,8 +73,13 @@ async def daily():
             await asyncio.to_thread(backup)
         except Exception:
             log.exception("database backup failed")
+        try:
+            await asyncio.to_thread(backup_files)
+        except Exception:
+            log.exception("file backup failed")
         await asyncio.sleep(CHECK_EVERY_S)
 
 
 if __name__ == "__main__":
     print(backup() or f"No database at {DB_PATH}")
+    print(f"{backup_files()} new files copied")

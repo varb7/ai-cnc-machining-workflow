@@ -140,9 +140,9 @@ def estimate(kind: schemas.TemplateKind, body: schemas.EstimateIn, db: DB):
                 machine_id=mid,
                 machine_note=why,
                 setup_min=round(rule_setup * tune.setup_factor),
-                cycle_min=round(rule_cycle * tune.cycle_factor, 2),
+                cycle_min=round(rule_cycle * tune.cycle_factor, 1),
                 rule_setup_min=rule_setup,
-                rule_cycle_min=round(rule_cycle, 2),
+                rule_cycle_min=round(rule_cycle, 4),
             )
         )
 
@@ -161,6 +161,11 @@ def estimate(kind: schemas.TemplateKind, body: schemas.EstimateIn, db: DB):
             f", tuned by {whose}: real cycles took {_pct(tune.cycle_factor)}, "
             f"setups {_pct(tune.setup_factor)}."
         )
+    material = body.material.strip()
+    if not material:
+        note += " No material entered, so it is timed as carbon steel."
+    elif not t.material_known(material):
+        note += f" ‘{material}’ is not a material the rules know, so it is timed as carbon steel."
     return schemas.Estimate(
         kind=kind,
         material_class=cls,

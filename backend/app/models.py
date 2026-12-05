@@ -45,6 +45,22 @@ class PartTemplate(Base):
     route: Mapped[list] = mapped_column(JSON)
 
 
+class PartFile(Base):
+    """A drawing, STEP or other file of a part and revision (app/files.py)."""
+
+    __tablename__ = "part_files"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    part_key: Mapped[str] = mapped_column(String(200), index=True)  # files.part_key()
+    rev_key: Mapped[str] = mapped_column(String(40))  # files.rev_key(); "" for no revision
+    part: Mapped[str]  # as typed on the upload, for showing
+    revision: Mapped[str]
+    name: Mapped[str]  # the upload's own file name
+    kind: Mapped[str] = mapped_column(String(10))  # step | iges | pdf | other
+    size: Mapped[int]
+    path: Mapped[str]  # relative to the file store
+    uploaded_at: Mapped[datetime]
+
+
 class ShopCalendar(Base):
     """One row (id 1): the whole shop works one calendar."""
 

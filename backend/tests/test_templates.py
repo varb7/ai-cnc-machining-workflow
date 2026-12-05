@@ -50,9 +50,29 @@ def test_materials_are_read_from_how_shops_write_them():
         ("Al 6061 plate", "aluminium"),
         ("Brass bar 32", "brass"),
         ("CI FG260 casting", "cast_iron"),
+        ("AISI 316L", "stainless"),
+        ("EN8 bar 410 long", "carbon"),  # a bare 410 is a length, not a grade
         ("", "carbon"),
     ]:
         assert t.material_class(text) == cls, text
+
+
+def test_a_material_the_rules_do_not_know_is_said(shop):
+    assert (
+        "‘Delrin’ is not a material the rules know"
+        in estimate(shop, "bush", material="Delrin", D=30, d=16, L=42)["note"]
+    )
+    assert "No material entered" in estimate(shop, "bush", material=" ", D=30, d=16, L=42)["note"]
+    assert "not a material" not in estimate(shop, "bush", D=30, d=16, L=42)["note"]
+
+
+def test_cut_away_counts_the_bolt_holes(shop):
+    flange = {"D": 150, "T": 20, "d": 50, "h": 80, "H": 15}
+    plain, holed = (
+        estimate(shop, "flange", **flange)["removed_cm3"],
+        estimate(shop, "flange", **flange, n=6, pcd=115, hd=14)["removed_cm3"],
+    )
+    assert holed - plain == pytest.approx(6 * 3.14159 * 7**2 * 20 / 1000, abs=0.2)
 
 
 def test_bush_estimate(shop):
@@ -148,7 +168,7 @@ def test_logged_jobs_tune_the_rules(shop):
     e2 = estimate(shop, "spacer", D=40, d=20, T=10)
     tune = e2["tuning"]
     assert (tune["scope"], tune["jobs"], tune["cycle_factor"]) == ("template", 1, 1.5)
-    assert e2["operations"][0]["cycle_min"] == pytest.approx(rule["rule_cycle_min"] * 1.5, abs=0.02)
+    assert e2["operations"][0]["cycle_min"] == pytest.approx(rule["rule_cycle_min"] * 1.5, abs=0.05)
     assert "tuned by 1 logged spacer job: real cycles took 50% longer" in e2["note"]
     # another template has no spacer history of its own, so it borrows the shop's
     assert estimate(shop, "bush", D=40, d=20, L=30)["tuning"]["scope"] == "shop"
