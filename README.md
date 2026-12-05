@@ -6,7 +6,7 @@ Plans CNC shop work: which machine, in what order, finishing when. See [PLANNING
 
 Needs [uv](https://docs.astral.sh/uv/) (Python) and Node 22+.
 
-First time only, create the database (`backend/shopplan.db`) and load the made-up sample shop:
+First time only, create the database (`backend/shopplan.db`) and load the made-up sample shop and its sample jobs:
 
 ```
 cd backend
@@ -14,7 +14,7 @@ uv run alembic upgrade head
 uv run python -m app.seed
 ```
 
-After pulling changes that add a migration, run `uv run alembic upgrade head` again. The seed only fills an empty database, so it never overwrites real data.
+After pulling changes that add a migration, run `uv run alembic upgrade head` again. The seed never overwrites real data: it fills the shop only when the database is empty, and adds sample jobs only while the sample shop is loaded and there are no jobs yet. Both are labelled as made up in the app, and the Jobs tab can delete the sample jobs in one go.
 
 Then open two terminals:
 
