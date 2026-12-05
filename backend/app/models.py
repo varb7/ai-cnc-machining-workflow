@@ -62,6 +62,9 @@ class Job(Base):
     quantity: Mapped[int]
     due_date: Mapped[date]
     material: Mapped[str] = mapped_column(default="")
+    # rough size for finding similar parts: largest diameter (lathe) or width (mill), and length
+    dia_mm: Mapped[float | None]
+    length_mm: Mapped[float | None]
     rank: Mapped[int]  # priority: 0 runs first; the planner sets it by dragging the list
     closed: Mapped[bool] = mapped_column(default=False)  # shipped or cancelled
     sample: Mapped[bool] = mapped_column(default=False)  # made up by app.seed

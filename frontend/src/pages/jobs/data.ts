@@ -8,8 +8,13 @@ export const newOp = (): Op => ({ tmp: nextTmp++, name: '', machine_id: '', setu
 
 export const NEW_JOB = (): Job => ({
   id: 0, job_no: '', customer: '', part: '', revision: '', quantity: NaN, due_date: '', material: '',
-  rank: 0, closed: false, sample: false, operations: [newOp()],
+  dia_mm: null, length_mm: null, rank: 0, closed: false, sample: false, operations: [newOp()],
 })
+
+/** A new job started elsewhere (Parts: "New job from this"), handed to the Jobs tab's form once. */
+let draft: { job: Job; note: string } | null = null
+export const offerDraft = (job: Job, note: string) => { draft = { job, note } }
+export const takeDraft = () => { const d = draft; draft = null; return d }
 
 export const OP_STATUS: Record<OpStatus, string> = { waiting: 'Waiting', running: 'Running', done: 'Done' }
 

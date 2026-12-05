@@ -1,4 +1,4 @@
-from app.seed import seed
+from app.seed import HISTORY, JOBS, seed
 from tests.test_shop import LATHE
 
 JOB = {
@@ -68,7 +68,7 @@ def test_machine_in_a_job_cannot_be_deleted(client):
 def test_sample_jobs(client, db):
     assert seed(db) is True
     jobs = client.get("/api/jobs").json()
-    assert len(jobs) == 7 and all(j["sample"] for j in jobs)
+    assert len(jobs) == len(JOBS) + len(HISTORY) and all(j["sample"] for j in jobs)
     assert seed(db) is False  # never adds them twice
 
     add_job(client, operations=[JOB["operations"][0] | {"machine_id": "L-1"}])

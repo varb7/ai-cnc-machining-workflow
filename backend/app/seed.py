@@ -189,6 +189,71 @@ JOBS = [
 ]
 
 
+# rough sizes of the sample parts (largest diameter or width, length), mm
+SIZES = {
+    "Impeller shaft": (38, 220),
+    "Cylinder end cap": (62, 45),
+    "Valve spindle": (22, 160),
+    "Coupling hub": (76, 60),
+    "Gear blank": (110, 32),
+    "Manifold block": (80, 120),
+    "Bonnet bush": (30, 42),
+}
+
+# finished jobs from past months: earlier orders of the sample parts, with what really happened.
+# job no., customer, part, rev, qty, days ago, material,
+# [(name, machine, setup est, cycle est, setup actual, cycle actual)]
+HISTORY = [
+    (
+        "J-2311",
+        "Sree Auto Components",
+        "Gear blank",
+        "A",
+        1200,
+        75,
+        "20MnCr5 forging",
+        [("Face and bore", "L-1", 45, 1.6, 55, 1.72), ("Turn OD", "L-2", 30, 1.1, 28, 1.05)],
+    ),
+    (
+        "J-2352",
+        "Sree Auto Components",
+        "Gear blank",
+        "B",
+        1500,
+        32,
+        "20MnCr5 forging",
+        [("Face and bore", "L-1", 45, 1.6, 41, 1.58), ("Turn OD", "L-2", 30, 1.1, 33, 1.12)],
+    ),
+    (
+        "J-2330",
+        "Kiran Hydraulics",
+        "Manifold block",
+        "A",
+        60,
+        50,
+        "Al 6061 plate",
+        [
+            ("Mill faces and ports", "V-1", 150, 18.0, 175, 19.5),
+            ("Drill cross holes", "V-2", 90, 9.0, 80, 8.6),
+        ],
+    ),
+    (
+        "J-2367",
+        "Northline Valves",
+        "Bonnet bush",
+        "B",
+        250,
+        20,
+        "Brass bar 32",
+        [("Turn, drill, part off", "L-3", 50, 1.4, 46, 1.32)],
+    ),
+]
+
+# the sample jobs that are already shipped: what each operation really took (setup, cycle), so
+# none of them reads as shipped with nothing made
+SHIPPED = {"J-2398": [(52, 1.45)]}
+
+
 def seed(db: Session) -> bool:
     """Fill an empty shop, and give the sample shop sample jobs. Returns False if nothing was added.
 
@@ -239,6 +304,7 @@ def seed(db: Session) -> bool:
             added = True
     db.flush()
     added = _sample_logs(db) or added
+    added = _sample_history(db) or added
     db.commit()
     return added
 
@@ -295,6 +361,88 @@ def _sample_logs(db: Session) -> bool:
             ]
         )
     return True
+
+
+def _sample_history(db: Session) -> bool:
+    """Past orders of the sample parts, shipped and fully logged, so Parts has history to show.
+
+    Added once, while sample jobs are loaded; also gives the sample jobs their rough sizes.
+    """
+    if db.get(models.AppFlag, "sample_history"):
+        return False
+    samples = db.scalars(select(models.Job).where(models.Job.sample)).all()
+    operators = db.scalars(select(models.Operator).where(models.Operator.active)).all()
+    if not samples or not operators:
+        return False
+    for job in samples:
+        if job.dia_mm is None and job.part in SIZES:
+            job.dia_mm, job.length_mm = SIZES[job.part]
+    _log_shipped(samples, operators)
+    machines = set(db.scalars(select(models.Machine.id)))
+    taken = set(db.scalars(select(models.Job.job_no)))
+    for n, (no, cust, part, rev, qty, ago, mat, ops) in enumerate(HISTORY):
+        if no in taken or any(op[1] not in machines for op in ops):
+            continue
+        dia, length = SIZES[part]
+        job = models.Job(
+            job_no=no,
+            customer=cust,
+            part=part,
+            revision=rev,
+            quantity=qty,
+            due_date=date.today() - timedelta(days=ago),
+            material=mat,
+            dia_mm=dia,
+            length_mm=length,
+            rank=10_000 + n,  # closed jobs sit after the open ones
+            closed=True,
+            sample=True,
+        )
+        t = _week_before(job.due_date)
+        for i, (name, m, s, c, s_real, c_real) in enumerate(ops):
+            op = models.Operation(
+                seq=i, name=name, machine_id=m, setup_min=s, cycle_min=c, status="done"
+            )
+            job.operations.append(op)
+            t = _log_op(op, qty, operators[(n + i) % len(operators)].id, t, s_real, c_real)
+        db.add(job)
+    db.add(models.AppFlag(key="sample_history", value="yes"))
+    return True
+
+
+def _week_before(due: date) -> datetime:
+    return datetime.combine(due - timedelta(days=7), datetime.min.time()).replace(hour=8)
+
+
+def _log_op(op: models.Operation, qty: int, who: int, t: datetime, setup: float, cycle: float):
+    """A setup, then one run of the whole quantity with 1% scrap, from t. Returns when it ended."""
+    scrap = max(1, qty // 100)
+    setup_end = t + timedelta(minutes=setup)
+    run_end = setup_end + timedelta(minutes=cycle * (qty + scrap))
+    m = op.machine_id
+    op.logs = [
+        models.TimeLog(machine_id=m, operator_id=who, kind="setup", start=t, end=setup_end),
+        models.TimeLog(
+            machine_id=m,
+            operator_id=who,
+            kind="run",
+            start=setup_end,
+            end=run_end,
+            good=qty,
+            scrap=scrap,
+        ),
+    ]
+    return run_end
+
+
+def _log_shipped(samples: list[models.Job], operators: list[models.Operator]) -> None:
+    """Give the shipped sample jobs the floor log they would have had."""
+    for job in samples:
+        times = SHIPPED.get(job.job_no)
+        if job.closed and times and not any(op.logs for op in job.operations):
+            t = _week_before(job.due_date)
+            for i, (op, (setup, cycle)) in enumerate(zip(job.operations, times, strict=False)):
+                t = _log_op(op, job.quantity, operators[i % len(operators)].id, t, setup, cycle)
 
 
 if __name__ == "__main__":

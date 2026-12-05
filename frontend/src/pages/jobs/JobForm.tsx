@@ -7,6 +7,7 @@ import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
 
 type Props = {
   record: Job; isNew: boolean; machines: Machine[]; customers: string[]
+  note?: string // where a prefilled new job came from
   onSaved: (j: Job) => void; onDeleted: () => void; onCancel: () => void
 }
 
@@ -14,12 +15,16 @@ type Props = {
 const body = (r: Job, closed = r.closed) => ({
   job_no: r.job_no.trim(), customer: r.customer.trim(), part: r.part.trim(), revision: r.revision.trim(),
   quantity: r.quantity, due_date: r.due_date, material: r.material.trim(), closed,
+  dia_mm: r.dia_mm, length_mm: r.length_mm,
   operations: r.operations.map(o => ({
     id: o.id, name: o.name.trim(), machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, status: o.status,
   })),
 })
 
-export function JobForm({ record, isNew, machines, customers, onSaved, onDeleted, onCancel }: Props) {
+// an empty size box is "no size", not 0
+const size = (n: number) => (Number.isNaN(n) ? null : n)
+
+export function JobForm({ record, isNew, machines, customers, note, onSaved, onDeleted, onCancel }: Props) {
   const [j, setJ] = useState(record)
   const [stored, setStored] = useState(record) // what the backend holds; Close job sends only this
   const { form, heading } = usePanelFocus(isNew)
@@ -55,6 +60,7 @@ export function JobForm({ record, isNew, machines, customers, onSaved, onDeleted
         <h3 ref={heading} tabIndex={-1}>{isNew ? 'New job' : stored.job_no}</h3>
         {!isNew && <span className="label">{stored.customer}{stored.closed ? ' · Closed' : ''}</span>}
       </div>
+      {note && <p className="hint">{note}</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <fieldset>
@@ -76,6 +82,12 @@ export function JobForm({ record, isNew, machines, customers, onSaved, onDeleted
         </Field>
         <Field label="Material" wide>
           <input name="material" value={j.material} onChange={e => set({ material: e.target.value })} placeholder="EN8 bar 40" />
+        </Field>
+        <Field label="Diameter or width" unit="mm">
+          <NumberInput name="dia_mm" min={0.1} required={false} value={j.dia_mm ?? NaN} onChange={n => set({ dia_mm: size(n) })} />
+        </Field>
+        <Field label="Length" unit="mm">
+          <NumberInput name="length_mm" min={0.1} required={false} value={j.length_mm ?? NaN} onChange={n => set({ length_mm: size(n) })} />
         </Field>
       </fieldset>
 

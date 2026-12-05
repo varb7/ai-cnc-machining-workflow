@@ -4,7 +4,7 @@ import { Plate } from '../../components/Plate'
 import { Section } from '../../components/Section'
 import type { Job, Machine } from '../../types'
 import { JobForm } from './JobForm'
-import { NEW_JOB, OP_STATUS, daysBetween, fmtDate, fmtHours, isLate, jobHours, moveJob, opNo, today } from './data'
+import { NEW_JOB, OP_STATUS, takeDraft, daysBetween, fmtDate, fmtHours, isLate, jobHours, moveJob, opNo, today } from './data'
 
 type View = 'open' | 'late' | 'closed'
 const byRank = (a: Job, b: Job) => Number(a.closed) - Number(b.closed) || a.rank - b.rank
@@ -20,6 +20,8 @@ export function JobsPage() {
     return key === 'new' ? 'new' : Number(key) || null
   })
   useEffect(() => { if (location.hash.includes('/')) history.replaceState(null, '', '#jobs') }, [])
+  // a new job prefilled from a past one ("New job from this" on Parts)
+  const [draft, setDraft] = useState(() => (open === 'new' ? takeDraft() : null))
   const [view, setView] = useState<View>('open')
   const [dragId, setDragId] = useState<number | null>(null)
   const [said, setSaid] = useState('') // read out after a move
@@ -81,7 +83,7 @@ export function JobsPage() {
   const closed = jobs.filter(j => j.closed)
   const shown = view === 'open' ? openJobs : view === 'late' ? late : closed
   const samples = jobs.filter(j => j.sample).length
-  const job = open === 'new' ? NEW_JOB() : jobs.find(j => j.id === open)
+  const job = open === 'new' ? draft?.job ?? NEW_JOB() : jobs.find(j => j.id === open)
   const customers = [...new Set(jobs.map(j => j.customer))].sort()
   const close = () => {
     if (typeof open === 'number') {
@@ -148,9 +150,10 @@ export function JobsPage() {
       )}
 
       <Section id="jobs" title="Jobs" count={<>{openJobs.length} open · {fmtHours(openJobs.reduce((s, j) => s + jobHours(j), 0))} <span className="si">h</span> of machine time</>}
-        onAdd={() => setOpen('new')} addLabel="Add job" open={open !== null} tools={tools}
+        onAdd={() => { setDraft(null); setOpen('new') }} addLabel="Add job" open={open !== null} tools={tools}
         panel={job && (
           <JobForm key={open} record={job} isNew={open === 'new'} machines={machines} customers={customers} onCancel={close}
+            note={open === 'new' ? draft?.note : undefined}
             onSaved={j => { setJobs([...jobs.filter(r => r.id !== j.id), j].sort(byRank)); setOpen(j.id) }}
             onDeleted={() => { setJobs(jobs.filter(r => r.id !== open)); setOpen(null) }} />
         )}>

@@ -51,6 +51,8 @@ export type Job = {
   quantity: number
   due_date: string // YYYY-MM-DD
   material: string
+  dia_mm: number | null // rough size: largest diameter (or width of a milled part)
+  length_mm: number | null
   rank: number // 0 runs first
   closed: boolean
   sample: boolean
@@ -127,3 +129,19 @@ export type FloorMachine = {
 }
 
 export type Floor = { now: string; machines: FloorMachine[] }
+
+// ---- part history ----
+export type PartOp = {
+  seq: number; name: string; machine_id: string
+  setup_min: number; cycle_min: number // the estimate it was planned with
+  actual_setup_min: number | null; actual_cycle_min: number | null
+}
+
+export type PartJob = {
+  job_id: number; job_no: string; customer: string; revision: string; material: string
+  quantity: number; due_date: string; closed: boolean; sample: boolean
+  good: number; scrap: number; last_logged: string | null
+  operations: PartOp[]
+}
+
+export type Part = { part: string; dia_mm: number | null; length_mm: number | null; jobs: PartJob[] }

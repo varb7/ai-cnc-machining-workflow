@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { FloorPage } from './pages/floor/FloorPage'
 import { JobsPage } from './pages/jobs/JobsPage'
+import { PartsPage } from './pages/parts/PartsPage'
 import { SchedulePage } from './pages/schedule/SchedulePage'
 import { ShopPage } from './pages/shop/ShopPage'
 
@@ -17,6 +18,10 @@ const PAGES = {
   floor: {
     label: 'Floor log',
     intro: 'Start and stop setups and runs, and count the parts made. What is logged moves the plan.',
+  },
+  parts: {
+    label: 'Parts',
+    intro: 'Every part the shop has made, with the times it really took. Start a repeat order from them.',
   },
   shop: {
     label: 'Shop',
@@ -66,7 +71,8 @@ export default function App() {
           <p>{page.intro}</p>
           {tab === 'schedule' && <a className="btn" href="#jobs/new">New job</a>}
         </div>
-        {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage /> : <ShopPage />}
+        {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage />
+          : tab === 'parts' ? <PartsPage /> : <ShopPage />}
       </main>
     </>
   )

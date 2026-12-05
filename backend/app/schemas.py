@@ -91,6 +91,8 @@ class JobFields(BaseModel):
     quantity: int = Field(gt=0)
     due_date: date
     material: str = ""
+    dia_mm: float | None = Field(default=None, gt=0)  # largest diameter, or width for a milled part
+    length_mm: float | None = Field(default=None, gt=0)
     closed: bool = False
     operations: list[OperationFields] = Field(min_length=1)
 
@@ -225,3 +227,41 @@ class FloorMachine(BaseModel):
 class Floor(BaseModel):
     now: datetime
     machines: list[FloorMachine]
+
+
+# ---- part history ----
+class PartOp(BaseModel):
+    """One operation of a past job: the estimate it was planned with and what really happened."""
+
+    seq: int
+    name: str
+    machine_id: str
+    setup_min: float
+    cycle_min: float
+    actual_setup_min: float | None
+    actual_cycle_min: float | None
+
+
+class PartJob(BaseModel):
+    job_id: int
+    job_no: str
+    customer: str
+    revision: str
+    material: str
+    quantity: int
+    due_date: date
+    closed: bool
+    sample: bool  # made up by app.seed
+    good: int  # parts that passed the last operation
+    scrap: int  # all operations
+    last_logged: datetime | None
+    operations: list[PartOp]
+
+
+class Part(BaseModel):
+    """Every job of one part number, newest first."""
+
+    part: str
+    dia_mm: float | None  # from the newest job that has a size
+    length_mm: float | None
+    jobs: list[PartJob]

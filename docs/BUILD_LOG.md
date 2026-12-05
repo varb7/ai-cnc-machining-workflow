@@ -15,10 +15,10 @@ What was built, step by step, and why. Newest at the bottom. Decisions that chan
 | 5 | Jobs: model, API, screen | Done (finish review pending) |
 | 6 | Scheduler logic + tests | Done |
 | 7 | Schedule screen (machine-by-day chart) | Done |
-| 8 | Floor log | Done (finish review in progress) |
-| 9 | CI (GitHub Actions) and daily database backup | Next |
-| 10 | Part history and search | |
-| 11 | Templates for simple parts | |
+| 8 | Floor log | Done |
+| 9 | CI (GitHub Actions) and daily database backup | Done |
+| 10 | Part history and search | Done |
+| 11 | Templates for simple parts | Next |
 | 12 | Files on a job + 3D viewer (STEP/IGES) | |
 | 13 | Fanuc backplot + cycle time into the scheduler (lathe, then VMC) | |
 | 14 | G-code editor with live redraw, then part-change preview | |
@@ -252,5 +252,49 @@ DESIGN.md (map) and `.impeccable/design-full.md` were brought up to date with th
 
 **Checked:** 28 backend tests (6 new), ruff, `alembic check`, tsc and oxlint clean; the impeccable detector on the running page (no findings); first-viewport at 1440 and 390 (all ok); a real start/stop flow through the page against the backend (test data removed afterwards); every state captured in headless Edge (`.impeccable/review/floor-*.png`).
 
+**Finish review:** a fresh-context reviewer first sent back four captures taken before the page had loaded (the capture script now waits for data). Then it asked for six fixes, all made: on phones the entry list and edit panel now stack instead of the list vanishing; Start and End each take a full row so the time reads whole; the Entries panel and tools use 52 px keys on phones, and Delete… is a key; "Choose who is working first." sits under the picker it names; the surface brief now says office PC and phones, tablets later; the SETTING UP tag was captured. It also suggested showing overruns: times more than 5% over the estimate now read "· 25% over" in amber. A last round kept that phrase from wrapping. Verdict: ship. During the review a test start/stop landed in the dev database (L-1 setup, V-1 run stopped); both were restored.
+
 **Left for later:** tablets (the screen already works at tablet size); the Schedule's side panel and the Jobs tab don't show actual vs estimate yet (the floor board does); no scrap reasons.
+
+## Step 9: CI and daily backup (2026-12-05)
+
+**What:** every push and pull request now runs the checks on GitHub Actions, and the backend backs up its own database once a day.
+
+**CI** (`.github/workflows/ci.yml`), two jobs side by side:
+- backend: `uv sync --locked`, ruff check, ruff format check, pytest, then `alembic upgrade head` on a fresh database followed by `alembic check`, so a model change without its migration fails the build;
+- frontend: `npm ci`, oxlint, then `npm run build` (type check and bundle).
+
+**Backup** (`backend/app/backup.py`): SQLite's own backup API (safe while the app is writing) copies `shopplan.db` to `backend/backups/shopplan-YYYY-MM-DD.db`. The backend starts it at launch and looks again every hour; a new copy is made only when the date has changed, and the oldest beyond 14 are removed. A failed copy is logged and retried the next hour without stopping the app. `uv run python -m app.backup` makes one by hand. Chosen over a Windows scheduled task: nothing to install on the office PC, and while the app is running there is something to back up. `backups/` is git-ignored.
+
+**Checked:** 31 backend tests (3 new: one copy a day with the data inside, only 14 kept, no database yet), ruff and format clean; the migrations run from empty and match the models (in a scratch copy, so the real database was not touched); oxlint and the frontend build pass. Restarted the backend: today's copy appeared with the real data (7 jobs, 6 floor entries). The workflow itself runs on GitHub on the next push.
+
+**Left for later:** backups live on the same disk as the database; an off-machine copy (USB stick or cloud folder) is a step for go-live (PLANNING.md step 1.7). The file store will need the same once files on a job exist (step 12).
+
+## Step 10: Part history and search (2026-12-05)
+
+**What:** a fifth tab, Parts. It lists every part the shop has had a job for, with each job's real times, and starts a repeat order from them.
+
+**Decisions (asked):** its own Parts tab; jobs get an optional rough size (diameter or width, and length, in mm) and the search finds sizes within ±20%; "New job from this" prefills a new job from the part's history.
+
+**Backend:**
+- `jobs.dia_mm` and `jobs.length_mm` (migration `0d95f40c89fe`), optional, both > 0.
+- `GET /api/parts?q=&dia=&length=` (`app/routers/parts.py`) groups jobs by part name, ignoring case and surrounding spaces. Every word of `q` must appear in the job no., part, revision, customer or material. Parts last on a machine come first, most recent at the top; parts never run follow, by due date. Each job: made (good parts of its last operation) of quantity, scrap over all operations, when it was last logged, and per operation the estimate beside the actual from the floor log (the same `progress()` the scheduler and floor use).
+- Sample data: sizes for the sample parts, and 4 shipped sample jobs with full floor logs (earlier orders of Gear blank, Manifold block and Bonnet bush), added once under an `app_flags` marker, deleted with the other sample jobs.
+
+**Frontend:** `pages/parts/PartsPage.tsx`, a search row (words, diameter or width, length; searches 200 ms after the last key), then one ruled block per part: name, size, jobs, parts made, when it last ran, and "New job from this". Its table of past jobs shows times per operation as "setup 41 min · 1.58 min a part", with the Floor log's worded "· 22% over" when the actual ran more than 5% over the estimate; operations that never ran read "planned, not run yet". "New job from this" takes the newest job that really ran, rounds its actual times (setup to the minute, cycle to 0.01 min), opens the Jobs form with them and says where they came from. Sample jobs are labelled "sample" and a note says not to quote from them. The job form gained the two size boxes.
+
+**Checked:** 36 backend tests (5 new: real times per job, every word must match, rough size, ordering, sample history), ruff, format, `alembic check`; tsc and oxlint clean; impeccable detect on the running page (no findings); first-viewport at 1440 and 390 (thesis and action ok; the figures check flags the header counts, which are real database counts under a sample banner); every state captured (`.impeccable/review/parts-*.png`).
+
+**Finish review:** fix, then ship after two verdict rounds. Fixed:
+- "New job from this" now takes each operation's times from the latest job that really ran it, and the note names its sources and any figure that is still an estimate.
+- Estimated values next to real ones are marked "(estimate)".
+- A shipped job with no log reads "nothing logged".
+- The sample J-2398 got its floor log.
+- Shared fixed columns across parts.
+- Time phrases, made counts and due dates no longer break mid-phrase.
+- The surface brief lists five tabs.
+
+Ceiling notes not taken: mark the source row on the page, dot matrix for operations never run, scrap as a rate.
+
+**Left for later:** the program used for each job (once programs exist, Phase 3); averaging times over several past jobs instead of taking the newest; searching by drawing number (no such field yet).
 

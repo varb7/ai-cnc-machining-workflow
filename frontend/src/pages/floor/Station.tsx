@@ -18,7 +18,7 @@ const OpName = ({ name }: { name: string }) => <span className="opname"><span cl
 const fmtMin = (n: number) => n.toLocaleString('en', { maximumFractionDigits: 2 })
 
 /** Worded, so being over never rests on colour alone; small slips are not news. */
-function Over({ actual, est }: { actual: number; est: number }) {
+export function Over({ actual, est }: { actual: number; est: number }) {
   if (est <= 0 || actual <= est * 1.05) return null
   return <span className="over"> · {Math.round((actual / est - 1) * 100)}% over</span>
 }
