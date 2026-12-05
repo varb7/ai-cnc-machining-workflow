@@ -13,7 +13,7 @@ export function Field({ label, unit, wide, children }: {
 
 /** Number input that keeps an empty box empty (NaN) instead of turning it into 0. Required unless told otherwise. */
 export function NumberInput({ value, onChange, step = 'any', required = true, ...rest }: {
-  value: number; onChange: (n: number) => void; step?: string; min?: number; max?: number; required?: boolean; name?: string
+  value: number; onChange: (n: number) => void; step?: string; min?: number; max?: number; required?: boolean; name?: string; autoFocus?: boolean
 }) {
   return (
     <input
@@ -64,7 +64,7 @@ export function FormActions({ isNew, toggle, instead, busy, what, onCancel, onTo
   )
 }
 
-function ConfirmDelete({ what, instead, busy, onDelete }: { what: string; instead: string; busy: boolean; onDelete: () => void }) {
+export function ConfirmDelete({ what, instead, busy, onDelete }: { what: string; instead: string; busy: boolean; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return <button className="btn quiet" type="button" onClick={() => setAsking(true)} disabled={busy}>Delete…</button>

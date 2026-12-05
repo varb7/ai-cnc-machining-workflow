@@ -1,47 +1,34 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import { EmptyState, type Sketch } from './components/EmptyState'
-import { Plate } from './components/Plate'
+import { FloorPage } from './pages/floor/FloorPage'
 import { JobsPage } from './pages/jobs/JobsPage'
+import { SchedulePage } from './pages/schedule/SchedulePage'
 import { ShopPage } from './pages/shop/ShopPage'
 
 const PAGES = {
   schedule: {
-    label: 'Schedule', step: 'The scheduler', sketch: 'gantt',
-    intro: 'Every open job on its machine, day by day, with a planned finish date.',
-    shows: 'Machine rows by day, idle time as dots, late and at-risk jobs marked, a selected job’s route across machines.',
+    label: 'Schedule',
+    intro: 'Every open job on its machine, working day by working day, with a planned finish date.',
   },
   jobs: {
     label: 'Jobs',
     intro: 'Customer orders in the order they should run, each split into operations on a machine.',
   },
   floor: {
-    label: 'Floor log', step: 'Floor logging', sketch: 'floor',
-    intro: 'Start and stop setup and running, and count good parts. Sized for gloved hands.',
-    shows: 'Large keys per machine; logged parts reduce what is left and move the schedule.',
+    label: 'Floor log',
+    intro: 'Start and stop setups and runs, and count the parts made. What is logged moves the plan.',
   },
   shop: {
     label: 'Shop',
     intro: 'Machines, operators and the shift calendar: the capacity every plan is built on.',
   },
-} satisfies Record<string, { label: string; intro: string; step?: string; sketch?: Sketch; shows?: string }>
+} satisfies Record<string, { label: string; intro: string }>
 type Tab = keyof typeof PAGES
 
+// "#jobs/12" opens job 12 on the Jobs tab
 const tabFromHash = (): Tab => {
-  const h = location.hash.slice(1)
+  const h = location.hash.slice(1).split('/')[0]
   return h in PAGES ? (h as Tab) : 'schedule'
-}
-
-function Seal() {
-  return (
-    <svg className="seal" viewBox="0 0 120 120" role="img" aria-label="Plan not calculated yet">
-      <defs><path id="ring" d="M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0" /></defs>
-      <circle cx="60" cy="60" r="59" />
-      <text><textPath href="#ring" textLength="276" lengthAdjust="spacing">ShopPlan · plan not calculated · </textPath></text>
-      <text className="mid" x="60" y="56" textAnchor="middle">No plan</text>
-      <text className="mid" x="60" y="70" textAnchor="middle">yet</text>
-    </svg>
-  )
 }
 
 export default function App() {
@@ -77,20 +64,9 @@ export default function App() {
         <div className="head">
           <h1>{page.label}</h1>
           <p>{page.intro}</p>
+          {tab === 'schedule' && <a className="btn" href="#jobs/new">New job</a>}
         </div>
-        {'sketch' in page ? (
-          <>
-            <Plate>
-              <EmptyState sketch={page.sketch} />
-              {tab === 'schedule' && <Seal />}
-            </Plate>
-            <div className="plate-foot">
-              <div><span className="label">Status</span><p>Not available yet</p></div>
-              <div><span className="label">Arrives with</span><p>{page.step}</p></div>
-              <div><span className="label">Will show</span><p>{page.shows}</p></div>
-            </div>
-          </>
-        ) : tab === 'jobs' ? <JobsPage /> : <ShopPage />}
+        {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage /> : <ShopPage />}
       </main>
     </>
   )

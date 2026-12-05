@@ -12,11 +12,16 @@ What was built, step by step, and why. Newest at the bottom. Decisions that chan
 | 2c | Redesign with impeccable: "Registered Plate" look | Done |
 | 3 | Shop data: Machine, Operator, Calendar models, migrations, sample shop | Done |
 | 4 | Shop screen | Done |
-| 5 | Jobs: model, API, screen | Next |
-| 6 | Scheduler logic + tests (needs the round 3 answers on scheduling rules first) | |
-| 7 | Schedule screen (machine-by-day chart) | |
-| 8 | Floor log | |
-| 9 | CI (GitHub Actions) and daily database backup | |
+| 5 | Jobs: model, API, screen | Done (finish review pending) |
+| 6 | Scheduler logic + tests | Done |
+| 7 | Schedule screen (machine-by-day chart) | Done |
+| 8 | Floor log | Done (finish review in progress) |
+| 9 | CI (GitHub Actions) and daily database backup | Next |
+| 10 | Part history and search | |
+| 11 | Templates for simple parts | |
+| 12 | Files on a job + 3D viewer (STEP/IGES) | |
+| 13 | Fanuc backplot + cycle time into the scheduler (lathe, then VMC) | |
+| 14 | G-code editor with live redraw, then part-change preview | |
 
 ---
 
@@ -152,3 +157,100 @@ DESIGN.md (map) and `.impeccable/design-full.md` were brought up to date with th
 - Table units keep their proper case (kW, rpm).
 
 **Verdict:** all eight fixes resolved, with no open items after a final one-word fix (scroll to the panel's top, not its nearest edge).
+
+## Step 5: Jobs (2026-12-05)
+
+**What:** the Jobs tab lists customer orders in the order they should run and edits them, replacing its placeholder sketch. Each job is split into operations, each on one machine, with setup and cycle-time estimates.
+
+**The records:**
+- **Job:** job no. (unique, no spaces), customer, part, revision, quantity, due date, material, priority (`rank`, 0 runs first), closed (shipped or cancelled), and a `sample` flag for the made-up ones.
+- **Operation:** step in the route (shown as OP10, OP20 ...), what is done, machine, setup (min), cycle per part (min), status (waiting, running or done). Editing a job keeps each operation's id, so later floor-log entries stay attached.
+
+**API** (`backend/app/routers/jobs.py`): `jobs` list (open jobs by priority, then closed), read one, add (goes to the bottom), change, delete; `PUT /api/jobs/order` saves a new priority order; `DELETE /api/jobs/sample` removes only the made-up jobs. An unknown machine or a job number already in use is refused with the field named. A machine used by any job can no longer be deleted (it says which job, and to mark it inactive instead).
+
+**Sample jobs:** `app.seed` adds 7 invented jobs (6 open, one 2 days late, 1 closed) on the sample machines, with due dates relative to today. They are added only while the sample shop is loaded and there are no jobs yet. Migration `7b2bb8543aa3` adds the two tables.
+
+**The screen:**
+- Open / Late / Closed filter with counts; a total of open machine hours.
+- Priority is set by dragging a job by its grip, or with the arrow keys, Home and End on the grip (the new position is read out to screen readers). The order saves at once; if the save fails the list reloads and says so.
+- Each row: order, job, customer, part and revision, quantity, due date ("2 days late" in red, always as words), route as machine chips (outlined = waiting, solid = running, faint = done), machine hours (setup + quantity x cycle).
+- Side panel form, same pattern as the Shop records: job fields, then the operations with Earlier / Later / Remove, a machine picker grouped by type (inactive machines only if already used), hours per operation and in total. "Close job" / "Reopen job" sends only the stored record; delete is two-step.
+- "Made-up sample jobs" note with a two-step "Delete sample jobs".
+
+**Shared code:** `frontend/src/panel.ts` (save/delete with field-level errors, panel scroll and focus) and `components/Section.tsx` now serve Shop and Jobs; `FormActions` takes the switch wording ("Mark inactive" or "Close job").
+
+**Checked:** 13 backend tests pass (round trip keeping operation ids, bad input, reorder, closed last, machine in use cannot be deleted, sample jobs added once and deleted alone); ruff, `alembic check`, frontend build and oxlint clean. Screenshots of every state (desktop, 1024, phone, panel, new job, drag, late, closed, empty, error, backend down) are in `.impeccable/review/jobs-*.png`.
+
+**Left for later:**
+- The impeccable finish review (fresh-context reviewer) has not run on this step yet.
+- Machine hours count every operation, including ones marked done; once the floor log records good parts, remaining hours will use the parts left (round 3, question 4).
+- Deleting a job is still a hard delete (`shortcut:` in `routers/jobs.py`); it will be refused once time logs exist.
+
+## Step 6: Scheduler (2026-12-05)
+
+**Rules first:** the open scheduling questions were answered and written into PLANNING.md's decision log before any code (scheduler rules, machine time only, one shop calendar, progress from good parts, CI and daily backup).
+
+**What:** `backend/app/services/scheduler.py` turns the open jobs into a plan: when each operation starts and ends on its machine, and when each job finishes. `GET /api/schedule` works it out fresh on every request, so the plan always reflects the latest jobs and calendar (nothing is stored).
+
+**How it plans:**
+- Operations already **running** stay on their machine from now, ahead of everything else.
+- Then jobs in the planner's priority order (due date breaks ties). Each operation goes on its machine as soon as both the machine is free and the job's previous operation has finished its whole batch. **Done** operations are skipped.
+- Time = (setup + quantity x cycle) / efficiency, laid into the working windows of the shop calendar (first shift start, for all shifts, on working days). Windows may run past midnight (night shifts).
+- **Job status:** late if it ends after its due date; at risk if less than one working day to spare; blocked if an operation sits on an inactive machine (with the reason in words); finished if every operation is done.
+
+**Checked:** 9 new tests with fixed inputs and hand-worked answers (sequence and machine sharing, tie-break by due date, efficiency, weekends and time outside shifts, a night shift past midnight, running and done operations, each job status, the endpoint on the sample shop); 22 tests pass, ruff and `alembic check` clean. On the live sample shop: J-2401 (due 3 Dec) is late, J-2402 late, J-2404 at risk, the rest on time.
+
+**Left for later:**
+- A running operation books its whole quantity from now (`shortcut:` in the scheduler); the floor log (step 8) will reduce it to the parts left.
+- The working day is one block from the first shift start; breaks between shifts are not modelled (efficiency covers them).
+- Holidays, overlapping operations (transfer batches), operators and what-ifs, as in PLANNING.md step 1.4.
+
+## Step 7: Schedule screen (2026-12-05)
+
+**What:** the Schedule tab shows the plan from step 6, replacing its placeholder sketch. Built with the impeccable skill inside the Registered Plate design (no new look; the surface brief already fixed the schedule plate's composition, so there was no concept round).
+
+**Decisions (asked before building):** working time only on the time axis (nights and closed days left out); range from today to the last planned operation, scrolling sideways when it does not fit; clicking a job highlights its route and opens a side panel; a "Finish dates" list under the chart.
+
+**The screen:**
+- **Machines chart:** one lane per active machine, one column per working day (from the calendar; the backend's `GET /api/schedule` now also returns the working days it planned over, so calendar logic stays in one place). Days share the plate's width (96–168 px each), else the chart scrolls with the machine column pinned. Monday columns carry a darker rule; shift changes a dotted one; elapsed time today is blank; a NOW marker sits at the calculation time.
+- **Bars:** job no. and operation; outlined = planned, hatched = running now; late and at-risk jobs get a red or amber outline *and* the word. Idle time is the dot matrix.
+- **Selecting a job** (click a bar or a Finish dates row; Escape lets go): its bars turn solid ink, the rest fade, a "Due" line marks the end of its due day, and the side panel shows the verdict in a sentence ("At risk. Planned to finish Mon 14 Dec, 15:17, due Mon 14 Dec. On the due day."), part and quantity, and each operation with its planned start and end. "Edit in Jobs" opens that job's panel on the Jobs tab (`#jobs/<id>`).
+- **Plate foot:** says what the axis is (working day window, shifts, efficiency).
+- **The seal** now shows the real calculation time ("Planned 18:53"), and "No plan yet" with no calendar; no seal while loading.
+- **New job** at the right of the page head opens the Jobs new-job form (`#jobs/new`).
+- **Finish dates:** order, job, customer, due, planned finish, margin ("3 days early", "On the due day", "4 days late", or why it is blocked), status word.
+- **States:** loading, backend not reachable, no calendar (links to Shop), no open jobs, blocked job.
+
+**Also fixed:** below 1100 px the record panel on Jobs did not stack under the table (a more specific rule kept two columns), squeezing the table to nothing on phones; links now use the ink instead of browser blue.
+
+**Files:** `frontend/src/pages/schedule/` (`SchedulePage.tsx`, `Chart.tsx`, `time.ts`), `components/Seal.tsx`, `types.ts`, `index.css`, `App.tsx`, `pages/jobs/JobsPage.tsx`; backend `services/scheduler.py` and `schemas.py` (working days in the reply, one more test).
+
+**Checked:** 22 backend tests, ruff, build and oxlint clean; impeccable's detector (remaining findings are the per-bar OP labels and the running hatch, both intended); first-viewport check at 1440 and 390; every state captured in headless Edge at 1440, 1280, 1024 and 390 (`.impeccable/review/schedule-*.png`), including real Tab-key focus.
+
+**Review:** a fresh-context finish review asked for 7 fixes: running hatch hidden under the text (text now on tight knockouts, hatch in ink-2 like the legend); a clipped "AT RI…" and an amber bar with no word (a flagged bar now shows the whole word, dropping the op code first, and loses the colour if even the word does not fit); idle dots under the last lane when a job is selected (now plain plate, scrollbar right under the lanes); a missing "New job" in the page head; Finish dates on phones hiding due, finish and status (rows now stack); a sentence set in mono caps (now a mono count plus a Geist note); a "No plan yet" seal beside "Calculating the plan…" (no seal while loading). All applied and recaptured; final verdict: ship. First-viewport flags "New job" as a link that goes nowhere (a false positive: it is a hash route, checked by clicking), and the phone shows 37% of the first bar (the chart scrolls sideways).
+
+**Left for later:** the plan is calculated when the page opens (no live refresh, so the seal does not stamp again on demand: a Recalculate action would give it that moment); no holidays on the axis yet; the "Go to job" field in the top bar (from the Jobs build); reviewer ideas: a thin route line joining a selected job's operations across lanes, and a week tick in the header.
+
+## Step 8: Floor log (2026-12-05)
+
+**What:** the Floor log tab records what really happens on the machines: setups and runs with start and end times, who did them, good parts and scrap. Logged parts reduce what is left, and the schedule books only the remainder. Replaces the tab's placeholder sketch (the last one; the `EmptyState` component and its CSS are gone).
+
+**Decisions (asked before building):** no tablets for now, so the board is used from the office PC or a phone, and the operator is picked per machine on each start (the last operator on that machine is offered first); live Start/Stop buttons, with the supervisor correcting or adding entries afterwards; good parts and scrap (plus a note) on stop; when good parts reach the quantity, the screen offers to mark the operation done.
+
+**Backend:**
+- `TimeLog` model and migration: operation, machine (copied, so re-routing a job later doesn't rewrite history), operator, setup or run, start, end (empty while in progress), good, scrap, note. A machine has at most one entry in progress.
+- `services/progress.py`: per operation, parts made, setup left (the estimate minus setup already under way; none once a setup ended or a run began), parts left, and actual setup and cycle times. The scheduler now books only what is left (this replaces the step 6 shortcut where a running operation booked its full quantity).
+- `GET /api/floor`: every active machine with what is on it now and its open operations in planned order, with progress and actual vs estimate. `GET/POST /api/timelogs` (start now, or add a forgotten entry with times), `POST /api/timelogs/{id}/stop`, `PUT` and `DELETE` for corrections, `PUT /api/operations/{id}/status` for one-tap "mark done".
+- Records with time logged can no longer be deleted: a job (close it), an operation removed from a job, an operator or a machine (mark inactive). Sample floor history (a setup, a past run and one under way) is added for the sample jobs already running, and is deleted with them.
+
+**The screen:**
+- **Machines:** a ruled list, one row per machine, keys aligned down the plate. An idle machine prints as the dot matrix with its next operation, an operation picker, an operator picker, and Start setup / Start run (the likely next one is the filled key). A busy machine shows Running or Setting up, the job and operation, since when and for how long, who, parts made against the order, and actual against estimate. Stop opens good parts, scrap and note inline. When everything is made: "All 1,000 made" with "Mark OP10 done".
+- **Entries:** the day's entries (any day via the date box), with a side panel to correct one (operator, kind, times, counts, note), add one that was not logged, or delete one.
+- Keys are 52 px high; on phones they go full width and entries stack.
+
+**Files:** backend `models.py`, `schemas.py`, `routers/floor.py`, `services/progress.py`, `services/scheduler.py`, `routers/jobs.py` and `routers/shop.py` (delete guards), `seed.py`, migration `c82b0fe233bc_time_logs.py`, `tests/test_floor.py`; frontend `pages/floor/` (`FloorPage.tsx`, `Station.tsx`, `EntryForm.tsx`), `types.ts`, `index.css`, `App.tsx`, `pages/shop/fields.tsx`.
+
+**Checked:** 28 backend tests (6 new), ruff, `alembic check`, tsc and oxlint clean; the impeccable detector on the running page (no findings); first-viewport at 1440 and 390 (all ok); a real start/stop flow through the page against the backend (test data removed afterwards); every state captured in headless Edge (`.impeccable/review/floor-*.png`).
+
+**Left for later:** tablets (the screen already works at tablet size); the Schedule's side panel and the Jobs tab don't show actual vs estimate yet (the floor board does); no scrap reasons.
+

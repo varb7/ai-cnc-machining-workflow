@@ -13,7 +13,13 @@ export function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [machines, setMachines] = useState<Machine[]>([])
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
-  const [open, setOpen] = useState<number | 'new' | null>(null)
+  // "#jobs/12" (the Schedule's "Edit in Jobs") opens job 12
+  const [open, setOpen] = useState<number | 'new' | null>(() => {
+    // "#jobs/12" opens job 12, "#jobs/new" the new-job form
+    const key = location.hash.split('/')[1]
+    return key === 'new' ? 'new' : Number(key) || null
+  })
+  useEffect(() => { if (location.hash.includes('/')) history.replaceState(null, '', '#jobs') }, [])
   const [view, setView] = useState<View>('open')
   const [dragId, setDragId] = useState<number | null>(null)
   const [said, setSaid] = useState('') // read out after a move

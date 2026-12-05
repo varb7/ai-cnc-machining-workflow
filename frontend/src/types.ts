@@ -59,3 +59,71 @@ export type Job = {
 
 export const DAYS: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 export const TYPE_NAME: Record<MachineType, string> = { lathe: 'Lathe', vmc: 'VMC', hmc: 'HMC' }
+
+// GET /api/schedule; times are the shop's local time, "YYYY-MM-DDTHH:MM:SS"
+export type JobStatus = 'on_time' | 'at_risk' | 'late' | 'blocked' | 'finished'
+export type PlannedOp = {
+  job_id: number; job_no: string; operation_id: number | null; seq: number; name: string
+  machine_id: string; status: OpStatus; start: string; end: string
+}
+export type PlannedJob = {
+  job_id: number; job_no: string; due_date: string; finish: string | null; status: JobStatus; problem: string
+}
+export type Schedule = {
+  computed_at: string; operations: PlannedOp[]; jobs: PlannedJob[]
+  days: { start: string; end: string }[] // working windows, one chart column each
+}
+
+// ---- floor log ----
+export type LogKind = 'setup' | 'run'
+
+/** A setup or run on a machine; no end while it is still going. */
+export type TimeLog = {
+  id: number
+  operation_id: number
+  machine_id: string
+  job_id: number
+  job_no: string
+  seq: number
+  op_name: string
+  operator_id: number
+  operator: string
+  kind: LogKind
+  start: string
+  end: string | null
+  good: number
+  scrap: number
+  note: string
+}
+
+/** An open operation for a machine, with what the floor log says has really been made. */
+export type FloorOp = {
+  operation_id: number
+  job_id: number
+  job_no: string
+  part: string
+  seq: number
+  name: string
+  status: OpStatus
+  quantity: number
+  good: number
+  scrap: number
+  left: number
+  setup_min: number
+  cycle_min: number
+  actual_setup_min: number | null
+  actual_cycle_min: number | null
+  planned_start: string | null
+  planned_end: string | null
+}
+
+export type FloorMachine = {
+  id: string
+  name: string
+  type: MachineType
+  operator_id: number | null
+  current: TimeLog | null
+  ops: FloorOp[] // planned order: the first is what should run next
+}
+
+export type Floor = { now: string; machines: FloorMachine[] }
