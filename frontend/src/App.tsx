@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { EmptyState, type Sketch } from './components/EmptyState'
 import { Plate } from './components/Plate'
+import { JobsPage } from './pages/jobs/JobsPage'
 import { ShopPage } from './pages/shop/ShopPage'
 
 const PAGES = {
@@ -11,9 +12,8 @@ const PAGES = {
     shows: 'Machine rows by day, idle time as dots, late and at-risk jobs marked, a selected job’s route across machines.',
   },
   jobs: {
-    label: 'Jobs', step: 'Job entry', sketch: 'table',
-    intro: 'Customer orders, each split into operations with a quantity, time estimates and a due date.',
-    shows: 'A job list with status per operation, filtered to late and at-risk work.',
+    label: 'Jobs',
+    intro: 'Customer orders in the order they should run, each split into operations on a machine.',
   },
   floor: {
     label: 'Floor log', step: 'Floor logging', sketch: 'floor',
@@ -90,9 +90,7 @@ export default function App() {
               <div><span className="label">Will show</span><p>{page.shows}</p></div>
             </div>
           </>
-        ) : (
-          <ShopPage />
-        )}
+        ) : tab === 'jobs' ? <JobsPage /> : <ShopPage />}
       </main>
     </>
   )

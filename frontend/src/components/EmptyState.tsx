@@ -1,5 +1,5 @@
 // shortcut: placeholder sketches of each screen, deleted as each page is built
-export type Sketch = 'gantt' | 'table' | 'floor'
+export type Sketch = 'gantt' | 'floor'
 
 // [start %, width %, variant] per lane; drawn without labels because there is no data yet
 const LANES: [number, number, string?][][] = [
@@ -31,23 +31,6 @@ function Gantt() {
   )
 }
 
-function Table() {
-  return (
-    <div className="sk-table">
-      <div className="row hd">{[50, 40, 45, 35, 60].map((w, i) => <i key={i} style={{ width: `${w}%` }} />)}</div>
-      {[0, 1, 2, 3, 4, 5].map(r => (
-        <div key={r} className="row">
-          <i style={{ width: '60%' }} />
-          <i style={{ width: `${50 + (r * 17) % 40}%` }} />
-          <i style={{ width: '45%' }} />
-          <i style={{ width: '35%' }} />
-          <span className="tag" />
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function Floor() {
   return (
     <div className="sk-floor">
@@ -58,7 +41,7 @@ function Floor() {
   )
 }
 
-const SKETCHES = { gantt: Gantt, table: Table, floor: Floor }
+const SKETCHES = { gantt: Gantt, floor: Floor }
 
 export function EmptyState({ sketch }: { sketch: Sketch }) {
   const Drawing = SKETCHES[sketch]

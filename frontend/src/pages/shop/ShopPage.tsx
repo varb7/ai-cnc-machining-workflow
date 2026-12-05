@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { api, send } from '../../api'
 import { Plate } from '../../components/Plate'
+import { Section } from '../../components/Section'
 import { TYPE_NAME, type Calendar, type Machine, type Operator } from '../../types'
 import { CalendarStrip } from './CalendarStrip'
 import { NEW_MACHINE, NEW_OPERATOR, OPTION_NAME, shiftTimes } from './data'
@@ -54,7 +55,7 @@ export function ShopPage() {
   const closeO = () => { if (openO && openO !== 'new') refocus(`o:${openO}`); setOpenO(null) }
 
   return (
-    <div className="shop">
+    <div className="stack">
       {sample && (
         <div className="sample" role="note">
           <span className="label">Made-up sample shop</span>
@@ -131,25 +132,6 @@ export function ShopPage() {
 function count(list: { active: boolean }[], noun: string) {
   const off = list.filter(r => !r.active).length
   return `${list.length} ${noun}${list.length === 1 ? '' : 's'}${off ? ` · ${off} inactive` : ''}`
-}
-
-function Section({ id, title, count, addLabel, onAdd, open, panel, children }: {
-  id: string; title: string; count: string; addLabel: string; onAdd: () => void
-  open: boolean; panel: ReactNode; children: ReactNode
-}) {
-  return (
-    <section aria-labelledby={`${id}-h`}>
-      <div className="sec-head">
-        <h2 id={`${id}-h`}>{title}</h2>
-        <span className="label">{count}</span>
-        <button className="btn" onClick={onAdd}>{addLabel}</button>
-      </div>
-      <Plate className={open ? 'split' : ''}>
-        <div className="records-wrap">{children}</div>
-        {panel}
-      </Plate>
-    </section>
-  )
 }
 
 /** A clickable record row; the first cell is a real button so the keyboard can open it too. */

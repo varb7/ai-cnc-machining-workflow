@@ -1,5 +1,7 @@
-from sqlalchemy import JSON, String
-from sqlalchemy.orm import Mapped, mapped_column
+from datetime import date
+
+from sqlalchemy import JSON, ForeignKey, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
 
@@ -46,3 +48,37 @@ class ShopCalendar(Base):
     efficiency_pct: Mapped[int]
     working_days: Mapped[list] = mapped_column(JSON)  # ["mon", ...]
     machines_per_operator: Mapped[int]
+
+
+class Job(Base):
+    """A customer order for one part, worked through its operations in order."""
+
+    __tablename__ = "jobs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_no: Mapped[str] = mapped_column(String(30), unique=True)
+    customer: Mapped[str]
+    part: Mapped[str]
+    revision: Mapped[str] = mapped_column(default="")
+    quantity: Mapped[int]
+    due_date: Mapped[date]
+    material: Mapped[str] = mapped_column(default="")
+    rank: Mapped[int]  # priority: 0 runs first; the planner sets it by dragging the list
+    closed: Mapped[bool] = mapped_column(default=False)  # shipped or cancelled
+    sample: Mapped[bool] = mapped_column(default=False)  # made up by app.seed
+    operations: Mapped[list["Operation"]] = relationship(
+        order_by="Operation.seq", cascade="all, delete-orphan"
+    )
+
+
+class Operation(Base):
+    """One step of a job on one machine, e.g. OP10 turning on L-2."""
+
+    __tablename__ = "operations"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    job_id: Mapped[int] = mapped_column(ForeignKey("jobs.id"))
+    seq: Mapped[int]  # 0, 1, 2 ... shown as OP10, OP20, OP30
+    name: Mapped[str] = mapped_column(default="")
+    machine_id: Mapped[str] = mapped_column(ForeignKey("machines.id"))
+    setup_min: Mapped[float]
+    cycle_min: Mapped[float]  # per part
+    status: Mapped[str] = mapped_column(default="waiting")  # waiting | running | done

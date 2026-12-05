@@ -104,7 +104,7 @@ main { max-width: 1600px; margin: 0 auto; padding: var(--s-7) var(--gut) var(--s
 .sk-gantt .row { height: 48px; border-bottom: 1px solid var(--hair-2); }
 .sk-gantt .row:last-child { border-bottom: 0; }
 .sk-gantt .name { border-right: 1px solid var(--hair-2); display: flex; align-items: center; padding-left: var(--s-3); }
-.sk-gantt .name i, .sk-table i { display: block; height: 8px; background: var(--hair-2); }
+.sk-gantt .name i { display: block; height: 8px; background: var(--hair-2); }
 .sk-gantt .lane { position: relative; background-image: repeating-linear-gradient(90deg, var(--hair-2) 0 1px, transparent 1px calc(100% / 14)), radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: auto, 8px 8px; }
 .sk-gantt .days { display: grid; grid-template-columns: repeat(14, 1fr); align-items: center; }
 .sk-gantt .days i { display: block; width: 40%; height: 6px; margin-left: 6px; background: var(--hair); }
@@ -112,10 +112,6 @@ main { max-width: 1600px; margin: 0 auto; padding: var(--s-7) var(--gut) var(--s
 .sk-gantt .bar { position: absolute; top: 9px; bottom: 9px; border: 1px solid var(--hair); background: var(--plate); }
 .sk-gantt .bar.ink { background: var(--ink); border-color: var(--ink); }
 
-.sk-table .row { display: grid; grid-template-columns: 1fr 2fr 1.4fr 1fr 96px; gap: var(--s-5); align-items: center; height: 48px; padding: 0 var(--s-4); border-bottom: 1px solid var(--hair-2); }
-.sk-table .row.hd { height: 36px; border-bottom: 1px solid var(--ink); }
-.sk-table .row.hd i { background: var(--hair); height: 6px; }
-.sk-table .tag { height: 20px; border: 1px solid var(--hair); }
 
 .sk-floor { display: grid; grid-template-columns: 1fr 1fr 240px; grid-template-rows: 150px 150px; gap: var(--s-4); padding: var(--s-5); }
 .sk-floor .key { border: 1px solid var(--hair); }
@@ -163,9 +159,9 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .form-error { margin: 0; padding: var(--s-3); border: 1px solid var(--late); color: var(--late); }
 .label.late { color: var(--late); }
 
-/* ---- shop page ---- */
-.shop { display: grid; gap: var(--s-8); }
-.shop section { scroll-margin-top: calc(56px + var(--s-4)); }
+/* ---- record pages (shop, jobs) ---- */
+.stack { display: grid; gap: var(--s-8); }
+.stack section { scroll-margin-top: calc(56px + var(--s-4)); }
 .sec-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4); margin-bottom: var(--s-4); }
 .sec-head h2 { font-size: 26px; line-height: 1.1; }
 .sec-head .btn { margin-left: auto; align-self: center; }
@@ -186,6 +182,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 @media (min-width: 1101px) {
   /* beside the panel, drop the columns the panel itself shows (controller, power, options) */
   .plate.split .records.machines :is(th, td):is(:nth-child(4), :nth-child(6), :nth-child(8)) { display: none; }
+  .plate.split .records.jobs :is(.col-part, .col-time) { display: none; }
   .plate.split .panel { max-height: calc(100dvh - 56px - 2 * var(--s-4)); overflow-y: auto; }
   .plate.split .panel .actions { position: sticky; bottom: calc(-1 * var(--s-5)); margin: 0 calc(-1 * var(--s-5)) calc(-1 * var(--s-5)); padding: var(--s-4) var(--s-5) var(--s-5); background: var(--plate); }
 }
@@ -230,6 +227,61 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .confirm { flex-basis: 100%; display: grid; gap: var(--s-3); margin: var(--s-2) 0 0; padding: var(--s-3); border: 1px solid var(--ink); }
 .confirm span { display: flex; gap: var(--s-2); }
 
+/* ---- jobs page ---- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); margin-bottom: var(--s-3); }
+.tools p { margin: 0; font-size: 14px; color: var(--mute); }
+.tools .key { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
+.tools .key .chip + .chip, .tools .key .chip { margin-left: var(--s-2); }
+.seg { display: flex; }
+.seg button {
+  height: 36px; padding: 0 14px; border: 1px solid var(--hair); background: var(--plate); color: var(--ink-2);
+  font: 500 14px var(--font); cursor: pointer; transition: background-color 120ms var(--ease);
+}
+.seg button + button { border-left: 0; }
+.seg button span { margin-left: 6px; font: 500 12px var(--mono); color: var(--mute); }
+.seg button:hover { background: var(--sheet); }
+.seg button.late, .seg button.late span { color: var(--late); }
+.seg button[aria-pressed="true"], .seg button[aria-pressed="true"] span { background: var(--ink); border-color: var(--ink); color: var(--plate); }
+
+.records-wrap > .form-error { width: fit-content; margin: var(--s-4) var(--s-5) 0; background: var(--plate); }
+.records.jobs .rowkey { font: 500 13px var(--mono); letter-spacing: 0.06em; }
+.records .label.late { margin-left: var(--s-2); }
+.si { text-transform: none; } /* units keep their SI case inside uppercase labels */
+.records.jobs .order { width: 1%; padding-right: 0; color: var(--mute); font: 500 13px var(--mono); }
+.records.jobs.dragging { cursor: grabbing; user-select: none; }
+.records tr.lifted, .records tr.lifted:hover { background: var(--sheet); outline: 1px solid var(--ink); outline-offset: -1px; }
+.grip {
+  display: inline-flex; align-items: center; gap: var(--s-3); height: 36px; padding: 0 var(--s-2); margin-left: calc(-1 * var(--s-2));
+  border: 0; background: none; color: var(--ink-2); font: inherit; cursor: grab; touch-action: none;
+}
+.grip svg { fill: var(--mute); }
+.grip:hover svg { fill: var(--ink); }
+.dragging .grip { cursor: grabbing; }
+.records tr.selected .grip { color: #a9abb0; }
+.records tr.selected .grip svg { fill: #a9abb0; }
+.records tr.selected .grip:focus-visible { outline-color: var(--plate); }
+
+.route { display: inline-flex; gap: var(--s-1); }
+.chip { display: inline-block; padding: 1px 6px; border: 1px solid var(--hair); font: 500 12px/1.5 var(--mono); letter-spacing: 0.04em; color: var(--ink-2); white-space: nowrap; }
+.chip.running { background: var(--ink); border-color: var(--ink); color: var(--plate); }
+.chip.done { background: var(--sheet); border-color: var(--sheet); color: var(--mute); }
+.records tr.selected .chip { border-color: var(--mute); color: var(--plate); }
+.records tr.selected .chip.running { background: var(--plate); border-color: var(--plate); color: var(--ink); }
+.records tr.selected .chip.done { background: #2e3135; border-color: #2e3135; color: #a9abb0; }
+
+.jobs-page .plate.split { grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); }
+.ops .opstep { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--hair-2); }
+.op-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: var(--s-3); }
+.op-head strong { font: 500 13px var(--mono); letter-spacing: 0.06em; }
+.op-moves { display: flex; margin-left: auto; }
+.op-moves .btn { height: 28px; padding: 0 var(--s-2); font-size: 13px; }
+.op-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--hair-2); }
+.op-foot p { margin: 0; color: var(--ink-2); }
+.op-foot strong { font-weight: 500; color: var(--ink); }
+.sample .ask { display: flex; gap: var(--s-2); margin-left: auto; }
+.sample .ask .btn { margin-left: 0; }
+
 @media (max-width: 1100px) {
   .plate.split { grid-template-columns: 1fr; }
   .panel { position: static; border-left: 0; border-top: 1px solid var(--ink); }
@@ -242,12 +294,10 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
   .plate-foot div, .plate-foot div + div, .strip > div, .strip > div + div { padding: var(--s-3) 0 0; border-left: 0; }
   .plate-foot div + div, .strip > div + div { margin-top: var(--s-3); border-top: 1px solid var(--hair); }
   .strip.editing fieldset { grid-template-columns: 1fr 1fr; }
-  .panel, .shop section { scroll-margin-top: calc(92px + var(--s-4)); } /* the top bar wraps to two rows here */
+  .panel, .stack section { scroll-margin-top: calc(92px + var(--s-4)); } /* the top bar wraps to two rows here */
   main { padding-top: var(--s-6); }
   .head { margin-bottom: var(--s-6); }
   .sk-gantt .hd, .sk-gantt .row { grid-template-columns: 56px 1fr; }
-  .sk-table .row { grid-template-columns: 1fr 2fr 72px; }
-  .sk-table .row > :nth-child(3), .sk-table .row > :nth-child(4) { display: none; }
   .sk-floor { grid-template-columns: 1fr 1fr; grid-template-rows: 120px 120px; }
   .sk-floor .count { display: none; }
   .seal { width: 96px; height: 96px; right: -8px; bottom: -48px; }

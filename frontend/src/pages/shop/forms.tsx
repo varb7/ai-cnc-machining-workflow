@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
-import { send, type ApiError } from '../../api'
+import { useState, type FormEvent } from 'react'
+import { send } from '../../api'
+import { usePanelFocus, useSubmit } from '../../panel'
 import { TYPE_NAME, type Machine, type MachineType, type Operator } from '../../types'
 import { OPTION_NAME } from './data'
 import { CheckSet, Field, FormActions, NumberInput } from './fields'
@@ -24,34 +25,6 @@ const choices = (labels: Record<string, string>, current: string) =>
 
 type Props<T> = {
   record: T; isNew: boolean; onSaved: (r: T) => void; onDeleted: () => void; onCancel: () => void
-}
-
-/** Runs a save or delete, keeping the busy flag and error; marks and focuses the field the backend rejected. */
-function useSubmit(form: RefObject<HTMLFormElement | null>) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true); setError('')
-    form.current?.querySelectorAll('[aria-invalid]').forEach(el => el.removeAttribute('aria-invalid'))
-    try { await work() } catch (e) {
-      setError((e as Error).message)
-      const field = (e as ApiError).field
-      const input = field && form.current?.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`)
-      if (input) { input.setAttribute('aria-invalid', 'true'); input.focus() }
-    } finally { setBusy(false) }
-  }
-  return { busy, error, run }
-}
-
-/** On open: bring the whole panel into view (under the table below 1100px, beside it above) and focus its heading. */
-function usePanelFocus(isNew: boolean) {
-  const form = useRef<HTMLFormElement>(null)
-  const heading = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    form.current?.scrollIntoView({ block: 'start' }) // lands below the top bar via the panel's scroll-margin-top
-    if (!isNew) heading.current?.focus({ preventScroll: true }) // a new record focuses its first field instead
-  }, [isNew])
-  return { form, heading }
 }
 
 export function MachineForm({ record, isNew, onSaved, onDeleted, onCancel }: Props<Machine>) {
@@ -149,8 +122,8 @@ export function MachineForm({ record, isNew, onSaved, onDeleted, onCancel }: Pro
         />
       </fieldset>
 
-      <FormActions isNew={isNew} active={stored.active} busy={busy} what={m.id} onCancel={onCancel}
-        onToggleActive={toggleActive} onDelete={remove} />
+      <FormActions isNew={isNew} toggle={stored.active ? 'Mark inactive' : 'Mark active'} instead="mark it inactive"
+        busy={busy} what={m.id} onCancel={onCancel} onToggle={toggleActive} onDelete={remove} />
     </form>
   )
 }
@@ -198,8 +171,8 @@ export function OperatorForm({ record, isNew, shifts, onSaved, onDeleted, onCanc
         <CheckSet options={Object.keys(TYPE_NAME) as MachineType[]} labels={TYPE_NAME}
           value={o.setup_types} onChange={setup_types => setO({ ...o, setup_types })} />
       </fieldset>
-      <FormActions isNew={isNew} active={stored.active} busy={busy} what={stored.name} onCancel={onCancel}
-        onToggleActive={toggleActive} onDelete={remove} />
+      <FormActions isNew={isNew} toggle={stored.active ? 'Mark inactive' : 'Mark active'} instead="mark them inactive"
+        busy={busy} what={stored.name} onCancel={onCancel} onToggle={toggleActive} onDelete={remove} />
     </form>
   )
 }

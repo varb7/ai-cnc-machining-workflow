@@ -53,8 +53,18 @@ def update_machine(machine_id: str, body: schemas.MachineFields, db: DB):
 
 @router.delete("/machines/{machine_id}", status_code=204)
 def delete_machine(machine_id: str, db: DB):
-    # shortcut: hard delete; once jobs point at machines, refuse or set active=False instead
-    db.delete(_get(db, models.Machine, machine_id, "Machine"))
+    row = _get(db, models.Machine, machine_id, "Machine")
+    job_no = db.scalar(
+        select(models.Job.job_no)
+        .join(models.Operation)
+        .where(models.Operation.machine_id == machine_id)
+        .limit(1)
+    )
+    if job_no:
+        raise HTTPException(
+            409, f"{machine_id} is used by job {job_no}, so it cannot be deleted. Mark it inactive."
+        )
+    db.delete(row)
     db.commit()
     return Response(status_code=204)
 

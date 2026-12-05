@@ -8,7 +8,12 @@ const FIELD: Record<string, string> = {
   shifts_per_day: 'Shifts per day', first_shift_start: 'First shift starts',
   hours_per_shift: 'Hours per shift', efficiency_pct: 'Efficiency', working_days: 'Working days',
   machines_per_operator: 'Machines per operator',
+  job_no: 'Job no.', customer: 'Customer', part: 'Part', revision: 'Revision', quantity: 'Quantity',
+  due_date: 'Due date', material: 'Material', operations: 'Operations', 'operations.name': 'Operation',
+  'operations.machine_id': 'Machine', 'operations.setup_min': 'Setup time', 'operations.cycle_min': 'Cycle time',
 }
+// a problem inside one item of a list is named after the item, e.g. "OP20 cycle time must be ..."
+const ITEM: Record<string, (i: number) => string> = { operations: i => `OP${(i + 1) * 10}` }
 
 // the validation library's wording -> the shop's
 const WORDING: [RegExp, string][] = [
@@ -21,6 +26,8 @@ const WORDING: [RegExp, string][] = [
   [/^Input should be a valid integer.*$/, 'must be a whole number'],
   [/^Input should be a valid number.*$/, 'must be a number'],
   [/^String should match pattern.*$/, 'is not in the right format'],
+  [/^List should have at least 1 item.*$/, 'needs at least one entry'],
+  [/^Input should be a valid date.*$/, 'must be a date'],
 ]
 
 /** An error the backend reported; the field property names the first rejected field, e.g. 'spindle.max_rpm'. */
@@ -32,16 +39,20 @@ export class ApiError extends Error {
 function readable(detail: unknown): ApiError {
   if (typeof detail === 'string') return new ApiError(detail)
   if (Array.isArray(detail)) {
-    const paths = (detail as Problem[]).map(p => (p.loc ?? []).filter(x => x !== 'body' && typeof x === 'string').join('.'))
+    const locs = (detail as Problem[]).map(p => (p.loc ?? []).filter(x => x !== 'body'))
     const err = new ApiError((detail as Problem[])
-      .map(p => {
-        const path = (p.loc ?? []).filter(x => x !== 'body' && typeof x === 'string').join('.')
+      .map((p, n) => {
+        const loc = locs[n]
+        const path = loc.filter(x => typeof x === 'string').join('.')
         const msg = WORDING.reduce((m, [re, to]) => m.replace(re, to), p.msg)
-        const field = FIELD[path] ?? path.replaceAll('_', ' ').replaceAll('.', ' ')
+        let field = FIELD[path] ?? path.replaceAll('_', ' ').replaceAll('.', ' ')
+        const i = loc.findIndex(x => typeof x === 'number')
+        const item = i > 0 && i < loc.length - 1 && ITEM[loc[i - 1]]
+        if (item) field = `${item(loc[i] as number)} ${field.toLowerCase()}`
         return field ? `${field} ${msg}` : msg[0].toUpperCase() + msg.slice(1)
       })
       .join('. '))
-    err.field = paths.find(Boolean)
+    err.field = locs.map(l => l.join('.')).find(Boolean) // e.g. 'operations.1.machine_id', an input's name
     return err
   }
   return new ApiError('Unexpected reply from the backend')

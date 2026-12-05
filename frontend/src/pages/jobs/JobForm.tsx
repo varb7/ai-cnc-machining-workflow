@@ -1,0 +1,139 @@
+import { useState, type FormEvent } from 'react'
+import { send } from '../../api'
+import { TYPE_NAME, type Job, type Machine, type MachineType, type Operation } from '../../types'
+import { Field, FormActions, NumberInput } from '../shop/fields'
+import { usePanelFocus, useSubmit } from '../../panel'
+import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
+
+type Props = {
+  record: Job; isNew: boolean; machines: Machine[]; customers: string[]
+  onSaved: (j: Job) => void; onDeleted: () => void; onCancel: () => void
+}
+
+/** What the API takes: trimmed text, operations without their client-only keys. */
+const body = (r: Job, closed = r.closed) => ({
+  job_no: r.job_no.trim(), customer: r.customer.trim(), part: r.part.trim(), revision: r.revision.trim(),
+  quantity: r.quantity, due_date: r.due_date, material: r.material.trim(), closed,
+  operations: r.operations.map(o => ({
+    id: o.id, name: o.name.trim(), machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, status: o.status,
+  })),
+})
+
+export function JobForm({ record, isNew, machines, customers, onSaved, onDeleted, onCancel }: Props) {
+  const [j, setJ] = useState(record)
+  const [stored, setStored] = useState(record) // what the backend holds; Close job sends only this
+  const { form, heading } = usePanelFocus(isNew)
+  const { busy, error, run } = useSubmit(form)
+  const set = (patch: Partial<Job>) => setJ(prev => ({ ...prev, ...patch }))
+  const ops = j.operations as Op[]
+  const setOps = (operations: Op[]) => set({ operations })
+  const setOp = (i: number, patch: Partial<Operation>) => setOps(ops.map((o, k) => (k === i ? { ...o, ...patch } : o)))
+  const swap = (i: number, k: number) => {
+    const next = [...ops]; [next[i], next[k]] = [next[k], next[i]]; setOps(next)
+  }
+  const path = `/jobs/${j.id}`
+
+  const save = () => run(async () => {
+    const saved = await send<Job>(isNew ? '/jobs' : path, isNew ? 'POST' : 'PUT', body(j))
+    setJ(saved); setStored(saved); onSaved(saved)
+  })
+  const toggleClosed = () => run(async () => {
+    const saved = await send<Job>(path, 'PUT', body(stored, !stored.closed))
+    setStored(saved); set({ closed: saved.closed }); onSaved(saved) // unsaved edits in the form stay unsaved
+  })
+  const remove = () => run(async () => { await send(path, 'DELETE'); onDeleted() })
+
+  // active machines by type, plus any inactive one an operation already uses
+  const usable = machines.filter(m => m.active || ops.some(o => o.machine_id === m.id))
+  const total = ops.reduce((s, o) => s + hours(o, j.quantity), 0)
+  const setup = ops.reduce((s, o) => s + o.setup_min / 60, 0)
+
+  return (
+    <form ref={form} className="panel" aria-label={isNew ? 'New job' : `Job ${stored.job_no}`}
+      onSubmit={(e: FormEvent) => { e.preventDefault(); save() }}>
+      <div className="panel-head">
+        <h3 ref={heading} tabIndex={-1}>{isNew ? 'New job' : stored.job_no}</h3>
+        {!isNew && <span className="label">{stored.customer}{stored.closed ? ' · Closed' : ''}</span>}
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      <fieldset>
+        <Field label="Job no.">
+          <input name="job_no" value={j.job_no} onChange={e => set({ job_no: e.target.value })} required maxLength={30}
+            placeholder="J-2407" autoFocus={isNew} />
+        </Field>
+        <Field label="Customer">
+          <input name="customer" value={j.customer} onChange={e => set({ customer: e.target.value })} required list="customers" />
+          <datalist id="customers">{customers.map(c => <option key={c} value={c} />)}</datalist>
+        </Field>
+        <Field label="Part"><input name="part" value={j.part} onChange={e => set({ part: e.target.value })} required /></Field>
+        <Field label="Revision"><input name="revision" value={j.revision} onChange={e => set({ revision: e.target.value })} /></Field>
+        <Field label="Quantity" unit="pcs">
+          <NumberInput name="quantity" step="1" min={1} value={j.quantity} onChange={n => set({ quantity: n })} />
+        </Field>
+        <Field label="Due date">
+          <input name="due_date" type="date" value={j.due_date} onChange={e => set({ due_date: e.target.value })} required />
+        </Field>
+        <Field label="Material" wide>
+          <input name="material" value={j.material} onChange={e => set({ material: e.target.value })} placeholder="EN8 bar 40" />
+        </Field>
+      </fieldset>
+
+      <fieldset className="ops">
+        <legend className="label">Operations, in the order they run</legend>
+        {ops.map((o, i) => (
+          <div key={o.id ?? o.tmp} className="opstep">
+            <div className="op-head">
+              <strong>{opNo(i)}</strong>
+              {Number.isFinite(hours(o, j.quantity)) && <span className="label">{fmtHours(hours(o, j.quantity))} <span className="si">h</span></span>}
+              <span className="op-moves">
+                <button className="btn quiet" type="button" onClick={() => swap(i, i - 1)} disabled={i === 0}
+                  aria-label={`Move ${opNo(i)} earlier`}>Earlier</button>
+                <button className="btn quiet" type="button" onClick={() => swap(i, i + 1)} disabled={i === ops.length - 1}
+                  aria-label={`Move ${opNo(i)} later`}>Later</button>
+                <button className="btn quiet" type="button" onClick={() => setOps(ops.filter((_, k) => k !== i))}
+                  disabled={ops.length === 1} aria-label={`Remove ${opNo(i)}`}>Remove</button>
+              </span>
+            </div>
+            <Field label="What is done" wide>
+              <input name={`operations.${i}.name`} value={o.name} onChange={e => setOp(i, { name: e.target.value })}
+                placeholder="Turn OD, face, part off" />
+            </Field>
+            <Field label="Machine">
+              <select name={`operations.${i}.machine_id`} value={o.machine_id} required
+                onChange={e => setOp(i, { machine_id: e.target.value })}>
+                <option value="" disabled>Choose</option>
+                {(Object.keys(TYPE_NAME) as MachineType[]).map(t => {
+                  const list = usable.filter(m => m.type === t)
+                  return list.length > 0 && (
+                    <optgroup key={t} label={TYPE_NAME[t]}>
+                      {list.map(m => <option key={m.id} value={m.id}>{m.id} · {m.name}{m.active ? '' : ' (inactive)'}</option>)}
+                    </optgroup>
+                  )
+                })}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select name={`operations.${i}.status`} value={o.status} onChange={e => setOp(i, { status: e.target.value as Op['status'] })}>
+                {Object.entries(OP_STATUS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </Field>
+            <Field label="Setup" unit="min">
+              <NumberInput name={`operations.${i}.setup_min`} min={0} value={o.setup_min} onChange={n => setOp(i, { setup_min: n })} />
+            </Field>
+            <Field label="Cycle per part" unit="min">
+              <NumberInput name={`operations.${i}.cycle_min`} min={0.01} value={o.cycle_min} onChange={n => setOp(i, { cycle_min: n })} />
+            </Field>
+          </div>
+        ))}
+        <div className="op-foot">
+          <button className="btn" type="button" onClick={() => setOps([...ops, newOp()])}>Add operation</button>
+          <p>Machine time <strong>{fmtHours(total)}{Number.isFinite(total) && ' h'}</strong>{setup > 0 && <> · setup {fmtHours(setup)} h</>}</p>
+        </div>
+      </fieldset>
+
+      <FormActions isNew={isNew} toggle={stored.closed ? 'Reopen job' : 'Close job'} instead="close it once it has shipped"
+        busy={busy} what={stored.job_no} onCancel={onCancel} onToggle={toggleClosed} onDelete={remove} />
+    </form>
+  )
+}

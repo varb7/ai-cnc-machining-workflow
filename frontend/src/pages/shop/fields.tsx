@@ -43,10 +43,10 @@ export function CheckSet<T extends string>({ options, labels, value, onChange }:
   )
 }
 
-/** Save, cancel, the active switch and a two-step delete, shared by both record forms. */
-export function FormActions({ isNew, active, busy, what, onCancel, onToggleActive, onDelete }: {
-  isNew: boolean; active: boolean; busy: boolean; what: string
-  onCancel: () => void; onToggleActive: () => void; onDelete: () => void
+/** Save, cancel, a status switch (e.g. "Mark inactive", "Close job") and a two-step delete, shared by the record forms. */
+export function FormActions({ isNew, toggle, instead, busy, what, onCancel, onToggle, onDelete }: {
+  isNew: boolean; toggle: string; instead: string; busy: boolean; what: string
+  onCancel: () => void; onToggle: () => void; onDelete: () => void
 }) {
   return (
     <div className="actions">
@@ -56,24 +56,22 @@ export function FormActions({ isNew, active, busy, what, onCancel, onToggleActiv
       <button className="btn" type="button" onClick={onCancel} disabled={busy}>Cancel</button>
       {!isNew && (
         <>
-          <button className="btn" type="button" onClick={onToggleActive} disabled={busy}>
-            {active ? 'Mark inactive' : 'Mark active'}
-          </button>
-          <ConfirmDelete what={what} busy={busy} onDelete={onDelete} />
+          <button className="btn" type="button" onClick={onToggle} disabled={busy}>{toggle}</button>
+          <ConfirmDelete what={what} instead={instead} busy={busy} onDelete={onDelete} />
         </>
       )}
     </div>
   )
 }
 
-function ConfirmDelete({ what, busy, onDelete }: { what: string; busy: boolean; onDelete: () => void }) {
+function ConfirmDelete({ what, instead, busy, onDelete }: { what: string; instead: string; busy: boolean; onDelete: () => void }) {
   const [asking, setAsking] = useState(false)
   if (!asking) {
     return <button className="btn quiet" type="button" onClick={() => setAsking(true)} disabled={busy}>Delete…</button>
   }
   return (
     <p className="confirm" role="alert">
-      Delete {what} for good? Only for a record entered by mistake; otherwise mark it inactive.
+      Delete {what} for good? Only for a record entered by mistake; otherwise {instead}.
       <span>
         <button className="btn primary" type="button" onClick={onDelete} disabled={busy}>Delete</button>
         <button className="btn" type="button" onClick={() => setAsking(false)} autoFocus>Keep it</button>

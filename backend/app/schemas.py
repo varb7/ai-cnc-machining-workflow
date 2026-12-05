@@ -1,5 +1,6 @@
 """What the API accepts and returns. Validation of shop data lives here."""
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -69,3 +70,33 @@ class Calendar(BaseModel):
         if len(set(self.working_days)) != len(self.working_days):
             raise ValueError("a working day is listed twice")
         return self
+
+
+class OperationFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int | None = None  # absent for a new operation; kept so later time logs stay attached
+    name: str = ""
+    machine_id: str = Field(min_length=1)
+    setup_min: float = Field(ge=0)
+    cycle_min: float = Field(gt=0)
+    status: Literal["waiting", "running", "done"] = "waiting"
+
+
+class JobFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    job_no: str = Field(min_length=1, max_length=30, pattern=r"^\S+$")
+    customer: str = Field(min_length=1)
+    part: str = Field(min_length=1)
+    revision: str = ""
+    quantity: int = Field(gt=0)
+    due_date: date
+    material: str = ""
+    closed: bool = False
+    operations: list[OperationFields] = Field(min_length=1)
+
+
+class Job(JobFields):
+    id: int
+    rank: int
+    sample: bool
+    operations: list[OperationFields]

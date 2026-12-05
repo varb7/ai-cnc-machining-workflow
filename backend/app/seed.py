@@ -3,6 +3,8 @@
 Adds data only to an empty database, so it never overwrites real shop data.
 """
 
+from datetime import date, timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -91,24 +93,154 @@ CALENDAR = schemas.Calendar(
 )
 
 
+# job no, customer, part, rev, qty, due in days from today, material, closed,
+# operations as (name, machine, setup min, cycle min per part, status)
+JOBS = [
+    (
+        "J-2401",
+        "Apex Pumps",
+        "Impeller shaft",
+        "C",
+        400,
+        -2,
+        "EN8 bar 40",
+        False,
+        [
+            ("Turn OD, face, part off", "L-1", 90, 3.5, "done"),
+            ("Mill keyway", "V-1", 60, 2.0, "running"),
+        ],
+    ),
+    (
+        "J-2402",
+        "Kiran Hydraulics",
+        "Cylinder end cap",
+        "B",
+        1000,
+        4,
+        "MS bar 65",
+        False,
+        [
+            ("Turn, bore, thread", "L-4", 120, 2.8, "running"),
+            ("Drill 4 holes PCD 48", "V-2", 45, 1.2, "waiting"),
+        ],
+    ),
+    (
+        "J-2403",
+        "Northline Valves",
+        "Valve spindle",
+        "A",
+        600,
+        6,
+        "SS 304 bar 25",
+        False,
+        [("Turn and thread M16", "L-3", 75, 2.2, "waiting")],
+    ),
+    (
+        "J-2404",
+        "Apex Pumps",
+        "Coupling hub",
+        "D",
+        250,
+        9,
+        "EN8 bar 80",
+        False,
+        [
+            ("Rough turn", "L-4", 60, 4.0, "waiting"),
+            ("Finish turn, bore", "L-2", 60, 3.0, "waiting"),
+            ("Broach keyway", "V-1", 40, 1.5, "waiting"),
+        ],
+    ),
+    (
+        "J-2405",
+        "Sree Auto Components",
+        "Gear blank",
+        "B",
+        1500,
+        12,
+        "20MnCr5 forging",
+        False,
+        [("Face and bore", "L-1", 45, 1.6, "waiting"), ("Turn OD", "L-2", 30, 1.1, "waiting")],
+    ),
+    (
+        "J-2406",
+        "Kiran Hydraulics",
+        "Manifold block",
+        "A",
+        80,
+        15,
+        "Al 6061 plate",
+        False,
+        [
+            ("Mill faces and ports", "V-1", 150, 18.0, "waiting"),
+            ("Drill cross holes", "V-2", 90, 9.0, "waiting"),
+        ],
+    ),
+    (
+        "J-2398",
+        "Northline Valves",
+        "Bonnet bush",
+        "C",
+        300,
+        -6,
+        "Brass bar 32",
+        True,
+        [("Turn, drill, part off", "L-3", 50, 1.4, "done")],
+    ),
+]
+
+
 def seed(db: Session) -> bool:
-    """Fill an empty shop. Returns False and changes nothing if any shop data exists."""
-    has_data = any(
+    """Fill an empty shop, and give the sample shop sample jobs. Returns False if nothing was added.
+
+    Never touches existing data: the shop is filled only when it is empty, and jobs are added only
+    while the sample shop is loaded and there are no jobs yet.
+    """
+    added = False
+    has_shop = any(
         db.scalars(select(m).limit(1)).first()
         for m in (models.Machine, models.Operator, models.ShopCalendar)
     )
-    if has_data:
-        return False
-    db.add_all(models.Machine(**m.model_dump()) for m in MACHINES)
-    db.add_all(models.Operator(**o.model_dump()) for o in OPERATORS)
-    db.add(models.ShopCalendar(id=1, **CALENDAR.model_dump()))
-    db.add(models.AppFlag(key="sample_shop", value="yes"))  # the UI labels it as made up
+    if not has_shop:
+        db.add_all(models.Machine(**m.model_dump()) for m in MACHINES)
+        db.add_all(models.Operator(**o.model_dump()) for o in OPERATORS)
+        db.add(models.ShopCalendar(id=1, **CALENDAR.model_dump()))
+        db.add(models.AppFlag(key="sample_shop", value="yes"))  # the UI labels it as made up
+        db.flush()
+        added = True
+
+    if (
+        db.get(models.AppFlag, "sample_shop")
+        and db.scalars(select(models.Job).limit(1)).first() is None
+    ):
+        machines = set(db.scalars(select(models.Machine.id)))
+        for rank, (no, cust, part, rev, qty, due, mat, closed, ops) in enumerate(JOBS):
+            if any(op[1] not in machines for op in ops):
+                continue  # the planner has renamed or removed that machine
+            db.add(
+                models.Job(
+                    job_no=no,
+                    customer=cust,
+                    part=part,
+                    revision=rev,
+                    quantity=qty,
+                    due_date=date.today() + timedelta(days=due),
+                    material=mat,
+                    rank=rank,
+                    closed=closed,
+                    sample=True,
+                    operations=[
+                        models.Operation(
+                            seq=i, name=n, machine_id=m, setup_min=s, cycle_min=c, status=st
+                        )
+                        for i, (n, m, s, c, st) in enumerate(ops)
+                    ],
+                )
+            )
+            added = True
     db.commit()
-    return True
+    return added
 
 
 if __name__ == "__main__":
     with SessionLocal() as db:
-        print(
-            "Sample shop added." if seed(db) else "Database already has shop data; nothing added."
-        )
+        print("Sample data added." if seed(db) else "Database already has its data; nothing added.")
