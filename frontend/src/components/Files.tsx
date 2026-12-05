@@ -6,7 +6,7 @@ import type { PartFile } from '../types'
 const Model3D = lazy(() => import('./Model3D'))
 
 const MAX_BYTES = 50 * 1024 * 1024
-const KIND_TAG = { step: 'STEP', iges: 'IGES', pdf: 'PDF', other: 'FILE' } as const
+const KIND_TAG = { step: 'STEP', iges: 'IGES', pdf: 'PDF', program: 'NC', other: 'FILE' } as const
 
 const fileUrl = (f: PartFile, download = false) => `/api/files/${f.id}/content${download ? '?download=true' : ''}`
 const is3d = (f: PartFile): f is PartFile & { kind: 'step' | 'iges' } => f.kind === 'step' || f.kind === 'iges'
@@ -66,7 +66,10 @@ function Remove({ file, onRemoved }: { file: PartFile; onRemoved: (error?: strin
  * The files of a part: this revision's first, then other revisions'. Given `files`, it only shows
  * them (Parts tab); without, it loads them for part and revision and takes new ones (job panel).
  */
-export function Files({ part, revision, files: given }: { part: string; revision: string; files?: PartFile[] }) {
+export function Files({ part, revision, files: given, onFiles }: {
+  part: string; revision: string; files?: PartFile[]
+  onFiles?: (files: PartFile[]) => void // told each list it loads (the job panel's programs come from it)
+}) {
   const editable = given === undefined
   const [loaded, setLoaded] = useState<{ pk: string; files: PartFile[] } | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -88,12 +91,12 @@ export function Files({ part, revision, files: given }: { part: string; revision
     lastPk.current = pk
     const t = setTimeout(() => {
       api<PartFile[]>(`/files?${new URLSearchParams({ part: name })}`).then(
-        files => { setLoaded({ pk, files }); setLoadError('') },
+        files => { setLoaded({ pk, files }); setLoadError(''); onFiles?.(files) },
         (e: Error) => setLoadError(e.message),
       )
     }, again ? 0 : 300)
     return () => clearTimeout(t)
-  }, [editable, name, pk, reload])
+  }, [editable, name, pk, reload, onFiles])
 
   // a new part name starts clean (set during render, React's way to reset state on a prop change)
   const [seenPk, setSeenPk] = useState(pk)

@@ -49,6 +49,6 @@ function part({ segments, holes, holeDepth }: Profile) {
 /** A turnable 3D sketch of a revolved part. */
 export default function Sketch3D({ profile, label }: { profile: Profile; label: string }) {
   const box = useRef<HTMLDivElement>(null)
-  useEffect(() => (box.current ? mountStage(box.current, part(profile)) : undefined), [profile])
+  useEffect(() => (box.current ? mountStage(box.current, part(profile)).stop : undefined), [profile])
   return <div ref={box} className="sketch3d" role="img" aria-label={label} />
 }

@@ -78,6 +78,14 @@ def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
         }
         for i, o in enumerate(body.operations)
         if db.get(models.Machine, o.machine_id) is None
+    ] + [
+        {
+            "loc": ["body", "operations", i, "program_file_id"],
+            "msg": "is not a program file in the file store; choose it again",
+        }
+        for i, o in enumerate(body.operations)
+        if o.program_file_id is not None
+        and getattr(db.get(models.PartFile, o.program_file_id), "kind", None) != "program"
     ]
     if unknown:
         raise HTTPException(422, unknown)

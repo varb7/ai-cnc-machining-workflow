@@ -1,15 +1,6 @@
-import pytest
-
 from app import backup, files
 from tests.test_jobs import add_job
 from tests.test_shop import LATHE
-
-
-@pytest.fixture
-def store(tmp_path, monkeypatch):
-    """A file store in a scratch folder; the real backend/files is never touched."""
-    monkeypatch.setattr(files, "FILES_DIR", tmp_path / "files")
-    return tmp_path / "files"
 
 
 def upload(client, part, name, data=b"ISO-10303-21;", revision=""):

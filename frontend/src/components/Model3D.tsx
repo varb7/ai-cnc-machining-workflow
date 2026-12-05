@@ -53,7 +53,7 @@ export default function Model3D({ url, format, name }: { url: string; format: 's
       if (!cad.success || cad.meshes.length === 0) throw new Error('no solid or surface was found in it')
       const group = model(cad.meshes)
       const s = new Box3().setFromObject(group).getSize(new Vector3())
-      if (box.current) stop = mountStage(box.current, group, 1.05)
+      if (box.current) stop = mountStage(box.current, group, 1.05).stop
       setState({ at: 'shown', size: [s.x, s.z, s.y], bodies: cad.meshes.length })
     })().catch((e: Error) => { if (!ctl.signal.aborted) setState({ at: 'failed', why: e.message.replace(/\.$/, '') }) })
     return () => { ctl.abort(); stop?.() }

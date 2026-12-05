@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { BackplotPage } from './pages/backplot/BackplotPage'
 import { FloorPage } from './pages/floor/FloorPage'
 import { JobsPage } from './pages/jobs/JobsPage'
 import { PartsPage } from './pages/parts/PartsPage'
@@ -22,6 +23,10 @@ const PAGES = {
   parts: {
     label: 'Parts',
     intro: 'Every part the shop has made, with the times it really took. Start a repeat order from them.',
+  },
+  backplot: {
+    label: 'Backplot',
+    intro: 'Paste a lathe program to see its tool path, how long one run takes, and anything it asks that the machine cannot do.',
   },
   shop: {
     label: 'Shop',
@@ -72,7 +77,7 @@ export default function App() {
           {tab === 'schedule' && <a className="btn" href="#jobs/new">New job</a>}
         </div>
         {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage />
-          : tab === 'parts' ? <PartsPage /> : <ShopPage />}
+          : tab === 'parts' ? <PartsPage /> : tab === 'backplot' ? <BackplotPage /> : <ShopPage />}
       </main>
     </>
   )

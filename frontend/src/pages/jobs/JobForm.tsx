@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { send } from '../../api'
-import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type Operation } from '../../types'
+import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type Operation, type PartFile } from '../../types'
 import { Field, FormActions, NumberInput } from '../shop/fields'
 import { usePanelFocus, useSubmit } from '../../panel'
 import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
 import { TemplatePicker } from './TemplatePicker'
 import { Files } from '../../components/Files'
+import { OpProgram } from './OpProgram'
 
 type Props = {
   record: Job; isNew: boolean; machines: Machine[]; customers: string[]
@@ -20,6 +21,7 @@ const body = (r: Job, closed = r.closed) => ({
   dia_mm: r.dia_mm, length_mm: r.length_mm, template: r.template ?? null,
   operations: r.operations.map(o => ({
     id: o.id, name: o.name.trim(), machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, status: o.status,
+    program_file_id: o.program_file_id ?? null,
   })),
 })
 
@@ -39,6 +41,10 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
     const next = [...ops]; [next[i], next[k]] = [next[k], next[i]]; setOps(next)
   }
   const path = `/jobs/${j.id}`
+  // the part's program files, from the list the Drawings and models section loads; this revision's first
+  const [partFiles, setPartFiles] = useState<PartFile[]>([])
+  const sameRev = (f: PartFile) => f.revision.trim().toUpperCase() === j.revision.trim().toUpperCase()
+  const programs = partFiles.filter(f => f.kind === 'program').sort((a, b) => Number(sameRev(b)) - Number(sameRev(a)))
 
   // a template's estimate fills the size, the route and its times, and is kept with the job to tune the rules later
   const fromTemplate = (e: Estimate, dims: Record<string, number>, name: string) => setJ(prev => ({
@@ -150,6 +156,8 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
               <NumberInput name={`operations.${i}.cycle_min`} min={0.01} value={o.cycle_min} onChange={n => setOp(i, { cycle_min: n })} />
             </Field>
             {o.why && <p className={`hint wide${o.machine_id ? '' : ' late'}`}>{o.why}</p>}
+            <OpProgram op={o} machine={machines.find(m => m.id === o.machine_id)} programs={programs}
+              revision={j.revision} onChange={patch => setOp(i, patch)} />
           </div>
         ))}
         <div className="op-foot">
@@ -159,7 +167,7 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
       </fieldset>
 
       <section className="files-set" aria-label="Drawings and models">
-        <Files part={j.part} revision={j.revision} />
+        <Files part={j.part} revision={j.revision} onFiles={setPartFiles} />
       </section>
 
       <FormActions isNew={isNew} toggle={stored.closed ? 'Reopen job' : 'Close job'} instead="close it once it has shipped"

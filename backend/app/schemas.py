@@ -13,6 +13,8 @@ class Controller(BaseModel):
     make: str = Field(min_length=1)
     model: str = Field(min_length=1)
     dialect: str = Field(min_length=1)  # which post-processor writes its code, e.g. fanuc_t
+    # Fanuc parameter 3401#0: on, "X50" means 50 mm; off (the factory setting), 0.050 mm
+    calculator_input: bool = True
 
 
 class Spindle(BaseModel):
@@ -25,6 +27,13 @@ class Tooling(BaseModel):
     live_tools: bool = False
 
 
+class Motion(BaseModel):
+    """What the backplot times moves with; typical values until the shop measures its own."""
+
+    rapid_mm_min: int = Field(default=20000, gt=0)
+    tool_change_s: float = Field(default=1.5, gt=0)
+
+
 class MachineFields(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     name: str = Field(min_length=1)
@@ -35,6 +44,7 @@ class MachineFields(BaseModel):
     spindle: Spindle
     tooling: Tooling
     options: list[str] = []  # bar_feeder, 4th_axis, ...
+    motion: Motion = Motion()
     active: bool = True
 
 
@@ -80,6 +90,9 @@ class OperationFields(BaseModel):
     setup_min: float = Field(ge=0)
     cycle_min: float = Field(gt=0)
     status: Literal["waiting", "running", "done"] = "waiting"
+    program_file_id: int | None = (
+        None  # the G-code it runs: a program file of the part (app/files.py)
+    )
 
 
 TemplateKind = Literal["shaft", "bush", "spacer", "flange", "pin"]
@@ -255,6 +268,7 @@ class PartOp(BaseModel):
     machine_id: str
     setup_min: float
     cycle_min: float
+    program_file_id: int | None = None
     actual_setup_min: float | None
     actual_cycle_min: float | None
 
@@ -275,7 +289,7 @@ class PartJob(BaseModel):
     operations: list[PartOp]
 
 
-FileKind = Literal["step", "iges", "pdf", "other"]
+FileKind = Literal["step", "iges", "pdf", "program", "other"]
 
 
 class PartFile(BaseModel):
@@ -372,3 +386,46 @@ class Estimate(BaseModel):
     operations: list[EstimateOp]
     tuning: Tuning
     note: str
+
+
+# ---- backplot ----
+class BackplotRequest(BaseModel):
+    """The program as text (Backplot tab), or a program file of a part (an operation's program)."""
+
+    machine_id: str
+    program: str | None = Field(default=None, max_length=2_000_000)
+    file_id: int | None = None
+
+
+class BackplotProblem(BaseModel):
+    line: int  # 0: the whole program
+    level: Literal["error", "warning", "note"]
+    text: str
+
+
+class BackplotMove(BaseModel):
+    kind: Literal["rapid", "cut", "thread"]
+    line: int
+    tool: int
+    seconds: float
+    pts: list[tuple[float, float]]  # (X diameter, Z)
+    pitch: float | None = None  # threads only: the lead, mm
+
+
+class BackplotTool(BaseModel):
+    tool: int
+    cut_s: float
+    rapid_s: float
+
+
+class BackplotResult(BaseModel):
+    machine_id: str
+    complete: bool  # false when any line could not be run: the time is then a lower bound
+    total_s: float
+    cut_s: float
+    rapid_s: float
+    other_s: float
+    tools: list[BackplotTool]
+    lines: int
+    problems: list[BackplotProblem]
+    moves: list[BackplotMove]

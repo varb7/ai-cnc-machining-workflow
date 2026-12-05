@@ -4,13 +4,14 @@ type Problem = { loc?: (string | number)[]; msg: string }
 const FIELD: Record<string, string> = {
   id: 'Code', name: 'Name', type: 'Type', 'controller.make': 'Make', 'controller.model': 'Model',
   'controller.dialect': 'Program format', 'spindle.max_rpm': 'Max speed', 'spindle.power_kw': 'Power',
+  'motion.rapid_mm_min': 'Rapid rate', 'motion.tool_change_s': 'Tool change',
   'tooling.stations': 'Tool stations', shift: 'Shift', setup_types: 'Can set up',
   shifts_per_day: 'Shifts per day', first_shift_start: 'First shift starts',
   hours_per_shift: 'Hours per shift', efficiency_pct: 'Efficiency', working_days: 'Working days',
   machines_per_operator: 'Machines per operator',
   job_no: 'Job no.', customer: 'Customer', part: 'Part', revision: 'Revision', quantity: 'Quantity',
   due_date: 'Due date', material: 'Material', operations: 'Operations', 'operations.name': 'Operation',
-  'operations.machine_id': 'Machine', 'operations.setup_min': 'Setup time', 'operations.cycle_min': 'Cycle time',
+  'operations.machine_id': 'Machine', 'operations.setup_min': 'Setup time', 'operations.cycle_min': 'Cycle time', 'operations.program_file_id': 'Program',
   route: 'Route', 'route.name': 'Operation', 'route.machine_type': 'Machine type', 'route.setup_min': 'Setup time',
   'route.turn_pct': 'Turning share', 'route.drill_pct': 'Drilling share',
 }

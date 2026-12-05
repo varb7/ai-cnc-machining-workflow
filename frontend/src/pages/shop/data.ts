@@ -1,9 +1,9 @@
 import type { Calendar, Machine, Operator } from '../../types'
 
 export const NEW_MACHINE: Machine = {
-  id: '', name: '', type: 'lathe', controller: { make: 'fanuc', model: '', dialect: 'fanuc_t' },
+  id: '', name: '', type: 'lathe', controller: { make: 'fanuc', model: '', dialect: 'fanuc_t', calculator_input: true },
   envelope: {}, spindle: { max_rpm: NaN, power_kw: NaN }, tooling: { stations: NaN, live_tools: false },
-  options: [], active: true,
+  options: [], motion: { rapid_mm_min: 20000, tool_change_s: 1.5 }, active: true,
 }
 
 export const NEW_OPERATOR: Operator = { id: 0, name: '', shift: 1, setup_types: [], active: true }

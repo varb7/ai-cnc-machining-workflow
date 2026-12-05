@@ -14,8 +14,9 @@ FILES_DIR = DB_PATH.parent / "files"
 MAX_BYTES = 50 * 1024 * 1024
 MAX_LABEL = "50 MB"
 
-# what the app can show; anything else downloads
+# what the app can show; anything else downloads. Programs: the usual G-code extensions, or a bare O1234
 KINDS = {".step": "step", ".stp": "step", ".iges": "iges", ".igs": "iges", ".pdf": "pdf"}
+KINDS |= dict.fromkeys([".nc", ".tap", ".min", ".eia", ".cnc", ".ngc", ".ptp", ".mpf"], "program")
 
 
 def part_key(part: str) -> str:
@@ -28,6 +29,11 @@ def rev_key(revision: str) -> str:
 
 
 def kind_of(name: str) -> str:
+    if re.fullmatch(r"O\d{1,5}", Path(name).stem, re.IGNORECASE) and Path(name).suffix.lower() in (
+        "",
+        ".txt",
+    ):
+        return "program"
     return KINDS.get(Path(name).suffix.lower(), "other")
 
 

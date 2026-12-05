@@ -90,6 +90,25 @@ export function MachineForm({ record, isNew, onSaved, onDeleted, onCancel }: Pro
             {choices(DIALECTS, m.controller.dialect)}
           </select>
         </Field>
+        <Field label="A length with no decimal point" wide>
+          <select name="controller.calculator_input" value={m.controller.calculator_input ? 'mm' : 'thou'}
+            onChange={e => set({ controller: { ...m.controller, calculator_input: e.target.value === 'mm' } })}>
+            <option value="mm">is in mm: X50 is 50 mm</option>
+            <option value="thou">is in thousandths: X50 is 0.050 mm (Fanuc's factory setting)</option>
+          </select>
+        </Field>
+      </fieldset>
+
+      <fieldset>
+        <legend className="label">Timing for the backplot</legend>
+        <Field label="Rapid rate" unit="m/min">
+          <NumberInput name="motion.rapid_mm_min" step="0.1" min={0.1} value={m.motion.rapid_mm_min / 1000}
+            onChange={n => set({ motion: { ...m.motion, rapid_mm_min: Math.round(n * 1000) } })} />
+        </Field>
+        <Field label="Tool change" unit="s">
+          <NumberInput name="motion.tool_change_s" min={0.1} value={m.motion.tool_change_s} onChange={n => set({ motion: { ...m.motion, tool_change_s: n } })} />
+        </Field>
+        <p className="hint wide">Typical values until you time your own machine: they set how long rapid moves and tool changes take in a backplot.</p>
       </fieldset>
 
       <fieldset>

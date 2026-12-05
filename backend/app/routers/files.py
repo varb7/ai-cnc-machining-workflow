@@ -112,5 +112,9 @@ def remove(db: DB, file_id: int):
     """Takes the file off the part; a copy already in the backup stays there."""
     row = _get(db, file_id)
     (files.FILES_DIR / row.path).unlink(missing_ok=True)
+    for op in db.scalars(
+        select(models.Operation).where(models.Operation.program_file_id == file_id)
+    ):
+        op.program_file_id = None  # the operation keeps its times; it just has no program now
     db.delete(row)
     db.commit()

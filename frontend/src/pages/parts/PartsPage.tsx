@@ -63,7 +63,7 @@ function newJobFrom(p: Part) {
     else if (setup === null) estimates.push(`${opNo(o.seq)} setup`)
     else if (cycle === null) estimates.push(`${opNo(o.seq)} cycle`)
     return {
-      ...newOp(), name: o.name, machine_id: o.machine_id,
+      ...newOp(), name: o.name, machine_id: o.machine_id, program_file_id: o.program_file_id,
       setup_min: Math.round(setup ?? o.setup_min),
       cycle_min: Math.round((cycle ?? o.cycle_min) * 100) / 100,
     }

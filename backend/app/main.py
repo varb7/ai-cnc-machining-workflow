@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import backup
-from .routers import files, floor, jobs, parts, schedule, shop, templates
+from .routers import backplot, files, floor, jobs, parts, schedule, shop, templates
 
 
 @asynccontextmanager
@@ -22,6 +22,7 @@ app.include_router(floor.router)
 app.include_router(parts.router)
 app.include_router(templates.router)
 app.include_router(files.router)
+app.include_router(backplot.router)
 
 
 @app.get("/api/health")

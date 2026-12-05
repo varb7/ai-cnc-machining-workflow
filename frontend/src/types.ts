@@ -6,11 +6,13 @@ export type Machine = {
   id: string
   name: string
   type: MachineType
-  controller: { make: string; model: string; dialect: string }
+  // calculator_input: "X50" is 50 mm (Fanuc parameter 3401#0 on); off, 0.050 mm
+  controller: { make: string; model: string; dialect: string; calculator_input: boolean }
   envelope: Record<string, number>
   spindle: { max_rpm: number; power_kw: number }
   tooling: { stations: number; live_tools: boolean }
   options: string[]
+  motion: { rapid_mm_min: number; tool_change_s: number } // what the backplot times moves with
   active: boolean
 }
 
@@ -40,6 +42,7 @@ export type Operation = {
   setup_min: number
   cycle_min: number // per part
   status: OpStatus
+  program_file_id?: number | null // the G-code it runs: a program file of the part
 }
 
 export type Job = {
@@ -135,6 +138,7 @@ export type Floor = { now: string; machines: FloorMachine[] }
 export type PartOp = {
   seq: number; name: string; machine_id: string
   setup_min: number; cycle_min: number // the estimate it was planned with
+  program_file_id: number | null
   actual_setup_min: number | null; actual_cycle_min: number | null
 }
 
@@ -146,7 +150,7 @@ export type PartJob = {
 }
 
 // files of a part and revision: GET/POST /api/files, GET /api/files/{id}/content
-export type FileKind = 'step' | 'iges' | 'pdf' | 'other'
+export type FileKind = 'step' | 'iges' | 'pdf' | 'program' | 'other'
 export type PartFile = { id: number; part: string; revision: string; name: string; kind: FileKind; size: number; uploaded_at: string }
 
 export type Part = { part: string; dia_mm: number | null; length_mm: number | null; jobs: PartJob[]; files: PartFile[] }
@@ -170,4 +174,21 @@ export type Estimate = {
   operations: EstimateOp[]
   tuning: { scope: 'template' | 'shop' | 'none'; jobs: number; setup_factor: number; cycle_factor: number }
   note: string
+}
+
+// ---- backplot ----
+export type BackplotMove = {
+  kind: 'rapid' | 'cut' | 'thread'; line: number; tool: number; seconds: number
+  pts: [x: number, z: number][] // X as a diameter, as the program writes it
+  pitch?: number | null // threads only: the lead, mm
+}
+export type BackplotProblem = { line: number; level: 'error' | 'warning' | 'note'; text: string } // line 0: the whole program
+export type BackplotResult = {
+  machine_id: string
+  complete: boolean // false when a line could not be run: the time is then at least this
+  total_s: number; cut_s: number; rapid_s: number; other_s: number
+  tools: { tool: number; cut_s: number; rapid_s: number }[]
+  lines: number
+  problems: BackplotProblem[]
+  moves: BackplotMove[]
 }

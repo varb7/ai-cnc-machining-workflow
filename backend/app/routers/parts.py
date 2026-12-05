@@ -35,6 +35,7 @@ def _job(job: models.Job, now: datetime) -> schemas.PartJob:
                 machine_id=op.machine_id,
                 setup_min=op.setup_min,
                 cycle_min=op.cycle_min,
+                program_file_id=op.program_file_id,
                 actual_setup_min=pr.actual_setup_min,
                 actual_cycle_min=pr.actual_cycle_min,
             )

@@ -1,5 +1,5 @@
 import {
-  AmbientLight, Box3, BufferGeometry, DirectionalLight, LineSegments, Mesh, PerspectiveCamera, Scene, Sphere,
+  AmbientLight, Box3, BufferGeometry, DirectionalLight, Line, Mesh, PerspectiveCamera, Scene, Sphere,
   Vector3, WebGLRenderer, type Object3D,
 } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -11,7 +11,8 @@ export const PAPER = 0xffffff
 /**
  * Puts a model on a turnable stage inside el: lit like paper, framed to fit, drawn only when it
  * moves (no loop running in the background). closeness scales the camera distance against the bounding
- * sphere: under 1 for long parts that leave the sphere half empty. Returns the clean-up, which frees the model too.
+ * sphere: under 1 for long parts that leave the sphere half empty. Returns draw, for a change made to the
+ * model afterwards, and stop, the clean-up, which frees the model too.
  */
 export function mountStage(el: HTMLElement, model: Object3D, closeness = 0.78) {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true })
@@ -46,22 +47,30 @@ export function mountStage(el: HTMLElement, model: Object3D, closeness = 0.78) {
     renderer.domElement.style.touchAction = 'pan-y'
   }
 
+  let framed = false
   const fit = () => {
     const w = el.clientWidth, h = el.clientHeight
     if (!w || !h) return
     renderer.setSize(w, h)
     camera.aspect = w / h
+    // the first time it has a size: a box taller than wide (a phone) needs the camera further back to fit across
+    if (!framed) {
+      framed = true
+      const k = Math.max(1, h / w)
+      camera.position.sub(sphere.center).multiplyScalar(k).add(sphere.center)
+      controls.maxDistance *= k
+    }
     camera.updateProjectionMatrix()
     draw()
   }
   const ro = new ResizeObserver(fit)
   ro.observe(el)
   fit()
-  return () => {
+  const stop = () => {
     ro.disconnect()
     controls.dispose()
     model.traverse(o => {
-      if (o instanceof Mesh || o instanceof LineSegments) {
+      if (o instanceof Mesh || o instanceof Line) { // LineSegments are Lines too
         ;(o.geometry as BufferGeometry).dispose()
         ;(o.material as { dispose(): void }).dispose()
       }
@@ -69,4 +78,5 @@ export function mountStage(el: HTMLElement, model: Object3D, closeness = 0.78) {
     renderer.dispose()
     renderer.domElement.remove()
   }
+  return { draw, stop }
 }

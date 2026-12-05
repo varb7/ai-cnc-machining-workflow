@@ -17,6 +17,8 @@ class Machine(Base):
     spindle: Mapped[dict] = mapped_column(JSON)
     tooling: Mapped[dict] = mapped_column(JSON)  # turret (lathe) or magazine (mill)
     options: Mapped[list] = mapped_column(JSON)
+    # rapid rate and tool-change time, for the backplot's cycle times; {} until set (defaults apply)
+    motion: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     active: Mapped[bool] = mapped_column(default=True)
 
 
@@ -112,6 +114,8 @@ class Operation(Base):
     setup_min: Mapped[float]
     cycle_min: Mapped[float]  # per part
     status: Mapped[str] = mapped_column(default="waiting")  # waiting | running | done
+    # the program it runs, a file of the part; cleared if the file is deleted
+    program_file_id: Mapped[int | None] = mapped_column(ForeignKey("part_files.id"), default=None)
     job: Mapped[Job] = relationship(back_populates="operations")
     logs: Mapped[list["TimeLog"]] = relationship(
         order_by="TimeLog.start", cascade="all, delete-orphan", back_populates="operation"
