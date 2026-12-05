@@ -3,7 +3,7 @@
 Adds data only to an empty database, so it never overwrites real shop data.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -237,8 +237,64 @@ def seed(db: Session) -> bool:
                 )
             )
             added = True
+    db.flush()
+    added = _sample_logs(db) or added
     db.commit()
     return added
+
+
+def _sample_logs(db: Session) -> bool:
+    """Floor history for the sample jobs already running: a setup, a past run and one under way."""
+    # tied to the sample jobs (deleted with them), so it does not need the sample shop marker
+    if db.scalars(select(models.TimeLog)).first():
+        return False
+    operators = db.scalars(select(models.Operator).where(models.Operator.active)).all()
+    running = db.scalars(
+        select(models.Operation)
+        .join(models.Job)
+        .where(models.Job.sample, ~models.Job.closed, models.Operation.status == "running")
+    ).all()
+    if not operators or not running:
+        return False
+    now = datetime.now().replace(second=0, microsecond=0)
+    for i, op in enumerate(running):
+        who = operators[i % len(operators)].id
+        t = now - timedelta(days=1, hours=3)
+        setup_end = t + timedelta(minutes=op.setup_min * 1.25)  # setups run long
+        run_end = setup_end + timedelta(hours=4)
+        made = int(240 / op.cycle_min * 0.85)
+        db.add_all(
+            [
+                models.TimeLog(
+                    operation=op,
+                    machine_id=op.machine_id,
+                    operator_id=who,
+                    kind="setup",
+                    start=t,
+                    end=setup_end,
+                    good=1,
+                ),
+                models.TimeLog(
+                    operation=op,
+                    machine_id=op.machine_id,
+                    operator_id=who,
+                    kind="run",
+                    start=setup_end,
+                    end=run_end,
+                    good=made - 2,
+                    scrap=2,
+                    note="Insert changed at 40 parts",
+                ),
+                models.TimeLog(
+                    operation=op,
+                    machine_id=op.machine_id,
+                    operator_id=who,
+                    kind="run",
+                    start=now - timedelta(hours=1),
+                ),
+            ]
+        )
+    return True
 
 
 if __name__ == "__main__":

@@ -55,8 +55,12 @@ def update_job(job_id: int, body: schemas.JobFields, db: DB):
 
 @router.delete("/jobs/{job_id}", status_code=204)
 def delete_job(job_id: int, db: DB):
-    # shortcut: hard delete; once time logs point at operations, refuse and let the planner close it
-    db.delete(_get(db, models.Job, job_id, "Job"))
+    job = _get(db, models.Job, job_id, "Job")
+    if any(op.logs for op in job.operations):
+        raise HTTPException(
+            409, f"{job.job_no} has time logged on the floor, so it cannot be deleted. Close it."
+        )
+    db.delete(job)
     db.commit()
     return Response(status_code=204)
 
@@ -81,6 +85,11 @@ def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
     for k, v in body.model_dump(exclude={"operations"}).items():
         setattr(row, k, v)
     old = {op.id: op for op in row.operations}
+    kept = {o.id for o in body.operations}
+    logged = [op for op in row.operations if op.id not in kept and op.logs]
+    if logged:
+        no = f"OP{(logged[0].seq + 1) * 10}"
+        raise HTTPException(422, f"{no} has time logged on the floor, so it cannot be removed")
     ops = []
     for seq, o in enumerate(body.operations):
         op = old.get(o.id) or models.Operation()

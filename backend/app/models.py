@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import JSON, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -66,7 +66,7 @@ class Job(Base):
     closed: Mapped[bool] = mapped_column(default=False)  # shipped or cancelled
     sample: Mapped[bool] = mapped_column(default=False)  # made up by app.seed
     operations: Mapped[list["Operation"]] = relationship(
-        order_by="Operation.seq", cascade="all, delete-orphan"
+        order_by="Operation.seq", cascade="all, delete-orphan", back_populates="job"
     )
 
 
@@ -82,3 +82,29 @@ class Operation(Base):
     setup_min: Mapped[float]
     cycle_min: Mapped[float]  # per part
     status: Mapped[str] = mapped_column(default="waiting")  # waiting | running | done
+    job: Mapped[Job] = relationship(back_populates="operations")
+    logs: Mapped[list["TimeLog"]] = relationship(
+        order_by="TimeLog.start", cascade="all, delete-orphan", back_populates="operation"
+    )
+
+
+class TimeLog(Base):
+    """What really happened on a machine: a setup or a run, from start to end, with the parts made.
+
+    An entry with no end is in progress; a machine has at most one at a time.
+    """
+
+    __tablename__ = "time_logs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    operation_id: Mapped[int] = mapped_column(ForeignKey("operations.id"))
+    # copied from the operation when logged, so the record stays true if the job is re-routed later
+    machine_id: Mapped[str] = mapped_column(ForeignKey("machines.id"))
+    operator_id: Mapped[int] = mapped_column(ForeignKey("operators.id"))
+    kind: Mapped[str]  # setup | run
+    start: Mapped[datetime]
+    end: Mapped[datetime | None]
+    good: Mapped[int] = mapped_column(default=0)
+    scrap: Mapped[int] = mapped_column(default=0)
+    note: Mapped[str] = mapped_column(default="")
+    operation: Mapped[Operation] = relationship(back_populates="logs")
+    operator: Mapped[Operator] = relationship()

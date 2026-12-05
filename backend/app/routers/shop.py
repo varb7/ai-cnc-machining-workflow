@@ -64,6 +64,10 @@ def delete_machine(machine_id: str, db: DB):
         raise HTTPException(
             409, f"{machine_id} is used by job {job_no}, so it cannot be deleted. Mark it inactive."
         )
+    if db.scalar(select(models.TimeLog.id).where(models.TimeLog.machine_id == machine_id)):
+        raise HTTPException(
+            409, f"{machine_id} has time logged on it, so it cannot be deleted. Mark it inactive."
+        )
     db.delete(row)
     db.commit()
     return Response(status_code=204)
@@ -95,8 +99,12 @@ def update_operator(operator_id: int, body: schemas.OperatorFields, db: DB):
 
 @router.delete("/operators/{operator_id}", status_code=204)
 def delete_operator(operator_id: int, db: DB):
-    # shortcut: hard delete; once time logs point at operators, set active=False instead
-    db.delete(_get(db, models.Operator, operator_id, "Operator"))
+    row = _get(db, models.Operator, operator_id, "Operator")
+    if db.scalar(select(models.TimeLog.id).where(models.TimeLog.operator_id == operator_id)):
+        raise HTTPException(
+            409, f"{row.name} has time logged on the floor, so cannot be deleted. Mark inactive."
+        )
+    db.delete(row)
     db.commit()
     return Response(status_code=204)
 

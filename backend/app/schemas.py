@@ -1,6 +1,6 @@
 """What the API accepts and returns. Validation of shop data lives here."""
 
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -100,3 +100,128 @@ class Job(JobFields):
     rank: int
     sample: bool
     operations: list[OperationFields]
+
+
+class PlannedOp(BaseModel):
+    job_id: int
+    job_no: str
+    operation_id: int | None
+    seq: int
+    name: str
+    machine_id: str
+    status: Literal["waiting", "running", "done"]
+    start: datetime
+    end: datetime
+
+
+class PlannedJob(BaseModel):
+    job_id: int
+    job_no: str
+    due_date: date
+    finish: datetime | None
+    status: Literal["on_time", "at_risk", "late", "blocked", "finished"]
+    problem: str
+
+
+class WorkDay(BaseModel):
+    start: datetime
+    end: datetime
+
+
+class Schedule(BaseModel):
+    computed_at: datetime
+    operations: list[PlannedOp]
+    jobs: list[PlannedJob]
+    days: list[WorkDay]  # working windows the chart draws as columns
+
+
+# ---- floor log ----
+LogKind = Literal["setup", "run"]
+
+
+class TimeLogStop(BaseModel):
+    """What the operator reports when a setup or run stops."""
+
+    good: int = Field(default=0, ge=0)
+    scrap: int = Field(default=0, ge=0)
+    note: str = ""
+
+
+class TimeLogFields(TimeLogStop):
+    """A whole entry, as the supervisor corrects or adds it afterwards."""
+
+    operator_id: int
+    kind: LogKind
+    start: datetime
+    end: datetime | None = None  # none: still in progress
+
+    @model_validator(mode="after")
+    def _ends_after_start(self):
+        if self.end is not None and self.end <= self.start:
+            raise ValueError("The end must be after the start")
+        return self
+
+
+class TimeLogStart(BaseModel):
+    """Start a setup or run now; or, with start (and end), add one that was forgotten."""
+
+    operation_id: int
+    operator_id: int
+    kind: LogKind
+    start: datetime | None = None
+    end: datetime | None = None
+    good: int = Field(default=0, ge=0)
+    scrap: int = Field(default=0, ge=0)
+    note: str = ""
+
+
+class TimeLog(TimeLogFields):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    operation_id: int
+    machine_id: str
+    job_id: int
+    job_no: str
+    seq: int
+    op_name: str
+    operator: str
+
+
+class OpStatus(BaseModel):
+    status: Literal["waiting", "running", "done"]
+
+
+class FloorOp(BaseModel):
+    """An open operation waiting for or on a machine, with what has really been made so far."""
+
+    operation_id: int
+    job_id: int
+    job_no: str
+    part: str
+    seq: int
+    name: str
+    status: Literal["waiting", "running", "done"]
+    quantity: int
+    good: int
+    scrap: int
+    left: int
+    setup_min: float
+    cycle_min: float
+    actual_setup_min: float | None  # finished setups, added up
+    actual_cycle_min: float | None  # run time per part made (good + scrap)
+    planned_start: datetime | None
+    planned_end: datetime | None
+
+
+class FloorMachine(BaseModel):
+    id: str
+    name: str
+    type: str
+    operator_id: int | None  # who logged on it last, offered first next time
+    current: TimeLog | None  # the setup or run in progress
+    ops: list[FloorOp]  # in planned order: the first is what should run next
+
+
+class Floor(BaseModel):
+    now: datetime
+    machines: list[FloorMachine]
