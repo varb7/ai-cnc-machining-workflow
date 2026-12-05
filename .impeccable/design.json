@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T12:12:22+00:00",
+  "title": "Design System: ShopPlan",
+  "extensions": {
+    "colorMeta": {
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Uncoated Sheet",
+        "canonical": "oklch(96.9% 0.003 308)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424243",
+          "#616162",
+          "#838283",
+          "#a5a5a6",
+          "#c9c9c9",
+          "#eeeeef"
+        ]
+      },
+      "sheet-edge": {
+        "role": "neutral",
+        "displayName": "Cool Sheet Edge",
+        "canonical": "oklch(95.9% 0.007 152)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242524",
+          "#404341",
+          "#5f625f",
+          "#808380",
+          "#a3a6a3",
+          "#c8cac8",
+          "#eeefee"
+        ]
+      },
+      "plate": {
+        "role": "neutral",
+        "displayName": "Plate White",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "ink": {
+        "role": "primary",
+        "displayName": "Press Ink",
+        "canonical": "oklch(20.8% 0.005 248)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242526",
+          "#414244",
+          "#5f6164",
+          "#808385",
+          "#a3a5a7",
+          "#c8c9ca",
+          "#eeeeef"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Second Ink",
+        "canonical": "oklch(42.3% 0.009 261)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5f6166",
+          "#808287",
+          "#a3a5a9",
+          "#c8c9cb",
+          "#eeeeef"
+        ]
+      },
+      "mute": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(53.7% 0.009 261)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242527",
+          "#404245",
+          "#5f6166",
+          "#808287",
+          "#a3a5a8",
+          "#c8c9cb",
+          "#eeeeef"
+        ]
+      },
+      "hair": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "oklch(83.0% 0.005 78)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#434240",
+          "#62615f",
+          "#848280",
+          "#a6a5a3",
+          "#cac9c8",
+          "#efeeee"
+        ]
+      },
+      "hair-2": {
+        "role": "neutral",
+        "displayName": "Light Hairline",
+        "canonical": "oklch(91.4% 0.005 78)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252524",
+          "#434240",
+          "#62615f",
+          "#848280",
+          "#a6a5a3",
+          "#cac9c8",
+          "#efeeee"
+        ]
+      },
+      "dot": {
+        "role": "neutral",
+        "displayName": "Dot Grey",
+        "canonical": "oklch(85.1% 0.007 304)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252526",
+          "#424144",
+          "#626064",
+          "#838185",
+          "#a5a4a7",
+          "#c9c9ca",
+          "#eeeeef"
+        ]
+      },
+      "seal": {
+        "role": "secondary",
+        "displayName": "Periwinkle Seal",
+        "canonical": "oklch(90.3% 0.030 284)",
+        "tonalRamp": [
+          "#0b0b0d",
+          "#24242a",
+          "#40414c",
+          "#5f6070",
+          "#808192",
+          "#a3a4b1",
+          "#c8c8d0",
+          "#eeeef1"
+        ]
+      },
+      "seal-rim": {
+        "role": "secondary",
+        "displayName": "Seal Rim",
+        "canonical": "oklch(80.7% 0.059 282)",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#23242f",
+          "#3f4055",
+          "#5c5e7e",
+          "#7d7fa1",
+          "#a1a3bc",
+          "#c6c8d7",
+          "#edeef4"
+        ]
+      },
+      "seal-ink": {
+        "role": "secondary",
+        "displayName": "Seal Ink",
+        "canonical": "oklch(33.8% 0.103 277)",
+        "tonalRamp": [
+          "#090b12",
+          "#202337",
+          "#3a3e63",
+          "#555c94",
+          "#757db8",
+          "#9ba2cd",
+          "#c3c7e2",
+          "#eceef9"
+        ]
+      },
+      "late": {
+        "role": "tertiary",
+        "displayName": "Late Red",
+        "canonical": "oklch(50.6% 0.177 31)",
+        "tonalRamp": [
+          "#150705",
+          "#3f1710",
+          "#71251a",
+          "#a73322",
+          "#ce5845",
+          "#e18a7a",
+          "#f0bab0",
+          "#ffe8e4"
+        ]
+      },
+      "risk": {
+        "role": "tertiary",
+        "displayName": "At-Risk Amber",
+        "canonical": "oklch(50.8% 0.108 73)",
+        "tonalRamp": [
+          "#0f0a05",
+          "#31220e",
+          "#573c14",
+          "#815817",
+          "#a4793d",
+          "#bf9f76",
+          "#d9c6ae",
+          "#f5ede3"
+        ]
+      },
+      "risk-line": {
+        "role": "tertiary",
+        "displayName": "At-Risk Amber Line",
+        "canonical": "oklch(67.0% 0.143 73)",
+        "tonalRamp": [
+          "#110a03",
+          "#342003",
+          "#5e3900",
+          "#8b5300",
+          "#af7511",
+          "#c79d65",
+          "#dec5a4",
+          "#f8eddf"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page title, one per page, beside the intro."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section title on a sectioned page (Shift calendar, Machines, Operators)."
+      },
+      "headline-sm": {
+        "displayName": "Headline Small",
+        "purpose": "Record name at the top of the side panel."
+      },
+      "title": {
+        "displayName": "Wordmark",
+        "purpose": "ShopPlan wordmark in the top bar."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Intros, notices, strip and foot values, record cells; tabular figures."
+      },
+      "control": {
+        "displayName": "Control",
+        "purpose": "Text in inputs and selects, checkbox labels; tabular figures."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Button labels, sentence case."
+      },
+      "label": {
+        "displayName": "Mono Label",
+        "purpose": "Field names, column heads, legends, counts, connection status, Inactive, Not loaded."
+      },
+      "tab": {
+        "displayName": "Mono Tab",
+        "purpose": "Section tabs in the top bar."
+      },
+      "unit": {
+        "displayName": "Mono Unit",
+        "purpose": "Unit inside an input box (rpm, kW, mm, h, %); 10px uppercase muted as a table-cell suffix."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.19, 1, .22, 1)",
+        "purpose": "House ease for every transition and the seal stamp."
+      },
+      {
+        "name": "state-color",
+        "value": "120ms",
+        "purpose": "Tab text, button background, input border and record-row hover tint."
+      },
+      {
+        "name": "tab-underline",
+        "value": "240ms",
+        "purpose": "Active-tab underline drawn left to right (scaleX)."
+      },
+      {
+        "name": "press",
+        "value": "translateY(1px)",
+        "purpose": "Every enabled button while pressed: a press into the paper, not a lift."
+      },
+      {
+        "name": "seal-stamp",
+        "value": "520ms, 200ms delay",
+        "purpose": "Seal enters from scale(1.12) rotate(-8deg) and 0 opacity."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "none",
+        "purpose": "All animation and transition removed under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "panel-stack",
+        "value": "1100px",
+        "purpose": "At and below, the side panel stacks under its table; above, it sits beside it and the table hides Controller, Power and Options."
+      },
+      {
+        "name": "compact",
+        "value": "720px",
+        "purpose": "Top bar wraps, tabs take their own row, strips and foot columns stack, seal shrinks."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "top-bar",
+      "description": "Sticky 56px solid strip of the sheet: wordmark, mono tabs, connection status at the right end.",
+      "html": "<header class=\"ds-top\"><div class=\"ds-wordmark\">ShopPlan</div><nav class=\"ds-tabs\"><a href=\"#\" aria-current=\"page\">Schedule</a><a href=\"#\">Jobs</a><a href=\"#\">Floor log</a><a href=\"#\">Shop</a></nav><div class=\"ds-conn ds-on\">Backend online</div></header>",
+      "css": ".ds-top{display:flex;align-items:stretch;gap:48px;height:56px;padding:0 24px;border-bottom:1px solid var(--hair,#c9c7c4);background:var(--sheet,#f5f4f6);font-family:var(--font,system-ui,sans-serif);color:var(--ink,#16181a)}.ds-wordmark{display:flex;align-items:center;font-size:18px;font-weight:500;letter-spacing:-.02em}.ds-tabs{display:flex}.ds-tabs a{position:relative;display:flex;align-items:center;padding:0 12px;font:500 12px var(--mono,ui-monospace,monospace);letter-spacing:.1em;text-transform:uppercase;color:var(--mute,#6b6e73);text-decoration:none;transition:color 120ms var(--ease,ease)}.ds-tabs a::after{content:\"\";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;background:var(--ink,#16181a);transform:scaleX(0);transform-origin:left;transition:transform 240ms var(--ease,ease)}.ds-tabs a:hover,.ds-tabs a[aria-current=page]{color:var(--ink,#16181a)}.ds-tabs a[aria-current=page]::after{transform:scaleX(1)}.ds-tabs a:focus-visible{outline:2px solid var(--ink,#16181a);outline-offset:2px}.ds-conn{display:flex;align-items:center;gap:8px;margin-left:auto;font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-conn::before{content:\"\";width:7px;height:7px;border-radius:50%;border:1px solid var(--mute,#6b6e73)}.ds-conn.ds-on::before{background:var(--ink,#16181a);border-color:var(--ink,#16181a)}"
+    },
+    {
+      "name": "Connection Status",
+      "kind": "chip",
+      "refersTo": "status-offline",
+      "description": "Mono status with a 7px pip; offline turns pip and word red, always with the word.",
+      "html": "<div class=\"ds-st ds-off\">Backend offline</div>",
+      "css": ".ds-st{display:inline-flex;align-items:center;gap:8px;font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-st::before{content:\"\";width:7px;height:7px;border-radius:50%;border:1px solid var(--mute,#6b6e73)}.ds-st.ds-off{color:var(--late,#b42a17)}.ds-st.ds-off::before{border-color:var(--late,#b42a17)}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled ink, white label; one per actions row (Save changes, Add, the confirmed Delete).",
+      "html": "<button class=\"ds-btn ds-primary\">Save changes</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;height:36px;padding:0 14px;white-space:nowrap;border:1px solid var(--ink,#16181a);background:transparent;color:var(--ink,#16181a);font:500 14px var(--font,system-ui,sans-serif);border-radius:0;cursor:pointer;transition:background-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--ink,#16181a);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default;transform:none}.ds-primary{background:var(--ink,#16181a);color:var(--plate,#fff)}.ds-primary:hover{background:#2e3135}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "1px ink outline; Cancel, Mark inactive, and section actions such as Add machine.",
+      "html": "<button class=\"ds-btn\">Add machine</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;height:36px;padding:0 14px;white-space:nowrap;border:1px solid var(--ink,#16181a);background:transparent;color:var(--ink,#16181a);font:500 14px var(--font,system-ui,sans-serif);border-radius:0;cursor:pointer;transition:background-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--ink,#16181a);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default;transform:none}.ds-btn:hover{background:color-mix(in srgb,var(--ink,#16181a) 7%,transparent)}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "An underlined word; the first step of a two-step delete.",
+      "html": "<button class=\"ds-btn ds-quiet\">Delete…</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;height:36px;padding:0 14px;white-space:nowrap;border:1px solid var(--ink,#16181a);background:transparent;color:var(--ink,#16181a);font:500 14px var(--font,system-ui,sans-serif);border-radius:0;cursor:pointer;transition:background-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--ink,#16181a);outline-offset:2px}.ds-btn:disabled{opacity:.45;cursor:default;transform:none}.ds-quiet{border-color:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--hair,#c9c7c4)}.ds-quiet:hover{text-decoration-color:var(--ink,#16181a)}"
+    },
+    {
+      "name": "Number Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Mono label over a 40px hairline box; right-aligned tabular figure with its mono unit; ink frame on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Max speed</span><span class=\"ds-ctl\"><input type=\"number\" value=\"4500\"><span class=\"ds-unit\">rpm</span></span></label>",
+      "css": ".ds-field{display:grid;gap:6px;width:180px;font-family:var(--font,system-ui,sans-serif)}.ds-label{font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-ctl{display:flex;align-items:center;height:40px;border:1px solid var(--hair,#c9c7c4);background:var(--plate,#fff);transition:border-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-ctl:hover{border-color:var(--mute,#6b6e73)}.ds-ctl:focus-within{border-color:var(--ink,#16181a);outline:1px solid var(--ink,#16181a)}.ds-ctl input{width:100%;height:100%;padding:0 10px;border:0;background:transparent;color:var(--ink,#16181a);font:400 15px var(--font,system-ui,sans-serif);font-variant-numeric:tabular-nums;outline:none;text-align:right;-moz-appearance:textfield;appearance:textfield}.ds-ctl input::-webkit-inner-spin-button,.ds-ctl input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.ds-unit{padding-right:10px;font:500 11px var(--mono,ui-monospace,monospace);letter-spacing:.08em;color:var(--mute,#6b6e73)}"
+    },
+    {
+      "name": "Select",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Same 40px box; native chrome removed, a 10x6 ink chevron at the right.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Type</span><span class=\"ds-ctl\"><select><option>Lathe</option><option>VMC</option></select></span></label>",
+      "css": ".ds-field{display:grid;gap:6px;width:180px;font-family:var(--font,system-ui,sans-serif)}.ds-label{font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-ctl{display:flex;height:40px;border:1px solid var(--hair,#c9c7c4);background:var(--plate,#fff);transition:border-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-ctl:hover{border-color:var(--mute,#6b6e73)}.ds-ctl:focus-within{border-color:var(--ink,#16181a);outline:1px solid var(--ink,#16181a)}.ds-ctl select{width:100%;height:100%;padding:0 30px 0 10px;border:0;border-radius:0;color:var(--ink,#16181a);font:400 15px var(--font,system-ui,sans-serif);outline:none;appearance:none;cursor:pointer;background:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2316181a' stroke-width='1.2'/%3E%3C/svg%3E\") no-repeat right 11px center}"
+    },
+    {
+      "name": "Form Error",
+      "kind": "custom",
+      "refersTo": "form-error",
+      "description": "Late-red box around a red sentence at the top of a form; never colour without the words.",
+      "html": "<p class=\"ds-err\" role=\"alert\">Max speed must be more than 0</p>",
+      "css": ".ds-err{margin:0;padding:12px;border:1px solid var(--late,#b42a17);color:var(--late,#b42a17);font:400 16px/1.55 var(--font,system-ui,sans-serif)}"
+    },
+    {
+      "name": "Record Table",
+      "kind": "custom",
+      "refersTo": "record-row",
+      "description": "Mono heads over an ink rule, 48px hairline rows, right-aligned figures with mono units, selected row in solid ink, only the exception printed in Status, dots below the last row.",
+      "html": "<div class=\"ds-rw\"><table class=\"ds-rec\"><thead><tr><th>Code</th><th>Name</th><th class=\"ds-n\">Max speed</th><th>Status</th></tr></thead><tbody><tr><th><button>L-1</button></th><td>Lathe 1</td><td class=\"ds-n\">4,500 <small>rpm</small></td><td></td></tr><tr class=\"ds-sel\"><th><button>L-2</button></th><td>Lathe 2</td><td class=\"ds-n\">4,500 <small>rpm</small></td><td></td></tr><tr class=\"ds-off\"><th><button>L-3</button></th><td>Lathe 3 (small)</td><td class=\"ds-n\">6,000 <small>rpm</small></td><td><span class=\"ds-label\">Inactive</span></td></tr></tbody></table></div>",
+      "css": ".ds-rw{padding-bottom:48px;background-image:radial-gradient(var(--dot,#cfcdd2) 1px,transparent 1.3px);background-size:8px 8px;font-family:var(--font,system-ui,sans-serif);color:var(--ink,#16181a)}.ds-rec{width:100%;border-collapse:collapse}.ds-rec th,.ds-rec td{height:48px;padding:0 16px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--hair-2,#e4e2df)}.ds-rec tr{background:var(--plate,#fff)}.ds-rec thead th{height:40px;font:500 11px var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73);border-bottom-color:var(--ink,#16181a)}.ds-rec tbody th{font-weight:400}.ds-rec .ds-n{text-align:right}.ds-rec tbody tr:last-child>*{border-bottom:0}.ds-rec tbody tr{cursor:pointer;transition:background-color 120ms var(--ease,cubic-bezier(.19,1,.22,1))}.ds-rec tbody tr:hover{background:color-mix(in srgb,var(--sheet,#f5f4f6) 70%,var(--plate,#fff))}.ds-rec small{font:500 10px var(--mono,ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-rec button{padding:0;border:0;background:none;color:inherit;cursor:pointer;font:500 13px var(--mono,ui-monospace,monospace);letter-spacing:.06em}.ds-rec button:focus-visible{outline:2px solid currentColor;outline-offset:2px}.ds-label{font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-rec tr.ds-off td,.ds-rec tr.ds-off button{color:var(--mute,#6b6e73)}.ds-rec tr.ds-sel,.ds-rec tr.ds-sel:hover{background:var(--ink,#16181a)}.ds-rec tr.ds-sel>*,.ds-rec tr.ds-sel button{color:var(--plate,#fff);border-bottom-color:var(--ink,#16181a)}.ds-rec tr.ds-sel small{color:#a9abb0}"
+    },
+    {
+      "name": "Registered Plate",
+      "kind": "card",
+      "refersTo": "plate",
+      "description": "Signature container: white plate, 1px hairline, crosshairs on all four corners, dot matrix in idle space.",
+      "html": "<div class=\"ds-plate\"><i class=\"ds-x ds-tl\"></i><i class=\"ds-x ds-tr\"></i><i class=\"ds-x ds-bl\"></i><i class=\"ds-x ds-br\"></i><div class=\"ds-dots\"></div></div>",
+      "css": ".ds-plate{position:relative;height:160px;margin:12px;background:var(--plate,#fff);border:1px solid var(--hair,#c9c7c4)}.ds-dots{position:absolute;inset:24px;background-image:radial-gradient(var(--dot,#cfcdd2) 1px,transparent 1.3px);background-size:8px 8px}.ds-x{position:absolute;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle,transparent 5px,var(--ink,#16181a) 5px 6px,transparent 6.5px)}.ds-x::before,.ds-x::after{content:\"\";position:absolute;background:var(--ink,#16181a)}.ds-x::before{left:9px;top:0;width:1px;height:19px}.ds-x::after{top:9px;left:0;width:19px;height:1px}.ds-tl{left:-10px;top:-10px}.ds-tr{right:-10px;top:-10px}.ds-bl{left:-10px;bottom:-10px}.ds-br{right:-10px;bottom:-10px}"
+    },
+    {
+      "name": "Plan Seal",
+      "kind": "custom",
+      "refersTo": "seal",
+      "description": "Periwinkle stamp half off the plate's bottom-right corner; stamps in on load.",
+      "html": "<svg class=\"ds-seal\" viewBox=\"0 0 120 120\" role=\"img\" aria-label=\"Plan not calculated yet\"><defs><path id=\"ds-ring\" d=\"M60,60 m-44,0 a44,44 0 1,1 88,0 a44,44 0 1,1 -88,0\"/></defs><circle cx=\"60\" cy=\"60\" r=\"59\"/><text><textPath href=\"#ds-ring\" textLength=\"276\" lengthAdjust=\"spacing\">ShopPlan · plan not calculated · </textPath></text><text class=\"ds-mid\" x=\"60\" y=\"56\" text-anchor=\"middle\">No plan</text><text class=\"ds-mid\" x=\"60\" y=\"70\" text-anchor=\"middle\">yet</text></svg>",
+      "css": ".ds-seal{width:120px;height:120px;animation:ds-stamp 520ms var(--ease,ease) both 200ms}.ds-seal circle{fill:var(--seal,#dcddf3);stroke:#b9bce6}.ds-seal text{fill:var(--seal-ink,#2c2f6b);font:500 9.5px var(--mono,ui-monospace,monospace);letter-spacing:.14em;text-transform:uppercase}.ds-seal .ds-mid{font-size:11px;letter-spacing:.06em}@keyframes ds-stamp{from{opacity:0;transform:scale(1.12) rotate(-8deg)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.ds-seal{animation:none}}"
+    },
+    {
+      "name": "Plate Foot",
+      "kind": "custom",
+      "refersTo": "plate-foot-cell",
+      "description": "Legend strip under the plate: ink rule, columns of mono label plus body value, hairline dividers.",
+      "html": "<div class=\"ds-foot\"><div><span class=\"ds-label\">Status</span><p>Not available yet</p></div><div><span class=\"ds-label\">Arrives with</span><p>The scheduler</p></div></div>",
+      "css": ".ds-label{font:500 11px/1.4 var(--mono,ui-monospace,monospace);letter-spacing:.12em;text-transform:uppercase;color:var(--mute,#6b6e73)}.ds-foot{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-top:1px solid var(--ink,#16181a);font-family:var(--font,system-ui,sans-serif)}.ds-foot div{padding:12px 24px 0 0}.ds-foot div+div{padding-left:24px;border-left:1px solid var(--hair,#c9c7c4)}.ds-foot p{margin:4px 0 0;color:var(--ink-2,#4b4e53);max-width:46ch;line-height:1.55}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Registered Plate",
+    "overview": "The screen is a printed sheet and each page's main view is a plate laid on it. The sheet is a near-white uncoated stock that cools toward its bottom-right edge; the plate is pure white, bounded by a single hairline, and pinned at all four corners by registration crosshairs. Everything is drawn in one dark ink, never pure black, with hairlines in two weights for structure. The only colour with a voice of its own is the periwinkle seal, a round stamp that sits half off the plate's bottom-right corner and says whether the plan has been calculated.\n\nDensity is that of a working print: one grotesque at regular weight for titles and text, a mono in small tracked capitals for labels, tabs, codes and units, square corners everywhere, no shadows, no tinted cards. Idle time and empty regions are a dot matrix printed on the plate, not grey fill. Controls are drawn in the same ink as the print: a filled ink button, an ink outline, an underlined word, and white boxes with a hairline that turn to ink on focus. The system rejects the category default of a grey dashboard of KPI tiles and rounded cards.\n\nThe world is light only, built for a daylight office and harsh shop light. Fonts are bundled locally (`@fontsource-variable/geist`, `@fontsource-variable/geist-mono`) because the app runs offline on the shop network.",
+    "keyCharacteristics": [
+      "Two surfaces only: the sheet (page) and the plate (the main view), separated by a 1px hairline.",
+      "Registration crosshairs on all four plate corners.",
+      "One ink for text, rules, filled marks, the active-tab underline, the primary button, the selected row and focus.",
+      "Mono uppercase labels for every field name, column head, tab and status; mono for every unit.",
+      "One periwinkle seal as the signature mark; state colours reserved for late, at-risk and failure, always with a word.",
+      "Square corners; round only for dots, the status pip and the seal."
+    ],
+    "rules": [
+      {
+        "name": "The One Ink Rule",
+        "body": "Text, rules, filled marks, controls and focus all use the same ink. There is no blue link colour and no brand-coloured button fill; the primary button is ink, and a selected row is ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seal Is the Only Voice Rule",
+        "body": "Periwinkle belongs to the seal (and selection). Using it for a button, a chip, a selected row or a highlight dilutes the one mark that tells the planner the plan's state.",
+        "section": "colors"
+      },
+      {
+        "name": "The Word Beside the Colour Rule",
+        "body": "Late red and at-risk amber appear only where they mean something, and never without a word: \"Backend offline\", \"Not loaded\", the sentence of a form error, \"Late\", \"At risk\". A red box with no sentence in it is not allowed.",
+        "section": "colors"
+      },
+      {
+        "name": "The Regular Weight Rule",
+        "body": "Headings are set at 400. Size and tight tracking make the hierarchy; bold does not.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Annotates Rule",
+        "body": "Mono uppercase is for names of things (fields, columns, tabs, statuses, codes, units), never for sentences.",
+        "section": "typography"
+      },
+      {
+        "name": "The Unit Rule",
+        "body": "A number that has a unit carries it in mono beside the figure, muted, in tables and inputs alike; numbers are right-aligned in tabular figures so columns of them line up.",
+        "section": "typography"
+      },
+      {
+        "name": "The Printed, Not Lifted Rule",
+        "body": "Separation comes from surface tone and hairlines. A shadow on a plate, card, panel or control breaks the print.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do put each page's main view on a white plate with a 1px hairline and four corner crosshairs.",
+      "Do use the one ink for text, rules, filled marks, controls and focus.",
+      "Do set labels, column heads, tabs and statuses in Geist Mono, 11–12px, uppercase, tracked 0.1–0.12em.",
+      "Do set headings at weight 400 with negative tracking.",
+      "Do print idle and empty space as the 8px dot matrix in dot grey.",
+      "Do pair late red and at-risk amber with a word every time.",
+      "Do keep motion on the house ease and switch it off under `prefers-reduced-motion`.",
+      "Do give every unit-bearing number a mono unit and right-align it in tabular figures.",
+      "Do print only the exception in a status column; leave the normal state blank.",
+      "Do edit records in a side panel on the plate, with one primary button and a two-step delete."
+    ],
+    "donts": [
+      "Don't use box shadows, rounded cards or KPI tiles.",
+      "Don't use pure black; ink is #16181a.",
+      "Don't use periwinkle outside the seal and text selection.",
+      "Don't show status by colour alone.",
+      "Don't bold headings to build hierarchy.",
+      "Don't colour a destructive button red; the confirm sentence carries the warning.",
+      "Don't load fonts or assets from the network; the app runs offline.",
+      "Don't add a dark theme; the world is light only."
+    ]
+  }
+}
