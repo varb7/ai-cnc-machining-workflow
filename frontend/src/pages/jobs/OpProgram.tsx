@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { send } from '../../api'
+import { mayLeave } from '../../panel'
 import type { BackplotResult, Machine, PartFile } from '../../types'
 import { KEPT, KEPT_MACHINE } from '../backplot/BackplotPage'
-import { fmtDur } from '../backplot/format'
+import { fmtDur, keep } from '../backplot/format'
 import { Workspace } from '../backplot/Workspace'
 import type { Op } from './data'
 
@@ -15,20 +16,30 @@ function Viewer({ file, machine, result, onClose }: {
 }) {
   const dlg = useRef<HTMLDialogElement>(null)
   const [program, setProgram] = useState<string | null>(null)
+  const [failed, setFailed] = useState('')
   useEffect(() => { dlg.current?.showModal() }, [])
   useEffect(() => {
-    fetch(`/api/files/${file.id}/content`).then(r => r.text()).then(setProgram, () => setProgram(''))
-  }, [file.id])
+    fetch(`/api/files/${file.id}/content`).then(r => {
+      if (!r.ok) throw new Error(`${file.name} could not be read from the file store (${r.status})`)
+      return r.text()
+    }).then(setProgram, (e: Error) => setFailed(e.message))
+  }, [file.id, file.name])
   return (
     <dialog ref={dlg} className="viewer bp-viewer" aria-labelledby="bpv-h" onClose={onClose}>
       <div className="viewer-head">
         <h3 id="bpv-h">{file.name}</h3>
         <span className="label">{file.part} · {file.revision ? `rev ${file.revision}` : 'no revision'} · on {machine.id}</span>
-        <a className="btn" href="#backplot" onClick={() => { localStorage.setItem(KEPT, program ?? ''); localStorage.setItem(KEPT_MACHINE, machine.id) }}>Open in Backplot</a>
+        {/* only once it is read: an empty one would replace the program kept on the Backplot tab */}
+        {program !== null && (
+          <a className="btn" href="#backplot" onClick={e => {
+            if (!mayLeave()) return e.preventDefault()
+            keep(KEPT, program); keep(KEPT_MACHINE, machine.id)
+          }}>Open in Backplot</a>
+        )}
         <button className="btn primary" type="button" onClick={() => dlg.current?.close()} autoFocus>Close</button>
       </div>
       <div className="backplot">
-        <Workspace program={program ?? ''} result={result} state={program === null ? 'drawing' : 'ready'}
+        <Workspace program={program ?? ''} result={result} state={failed ? { error: failed } : program === null ? 'drawing' : 'ready'}
           machine={machine} fitKey={file.id} empty="Reading the program…" />
       </div>
     </dialog>

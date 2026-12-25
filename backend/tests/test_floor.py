@@ -158,3 +158,60 @@ def test_sample_shop_has_floor_history(client, db):
     assert seed(db) is False  # history is added once
     assert client.delete("/api/jobs/sample").status_code == 204  # sample history goes with them
     assert client.get("/api/timelogs").json() == []
+
+
+def put_job(client, shop, **changes):
+    job = client.get(f"/api/jobs/{shop['job']['id']}").json()
+    ops = [job["operations"][0] | changes.pop("op", {})]
+    return client.put(f"/api/jobs/{job['id']}", json=job | {"operations": ops} | changes)
+
+
+def test_a_job_on_a_machine_cannot_close_move_or_finish(client, shop, clock):
+    client.post("/api/machines", json=LATHE | {"id": "L-8"})
+    entry = start(client, shop, "run").json()["id"]
+    assert put_job(client, shop, customer="New name").status_code == 200  # other edits are fine
+    r = put_job(client, shop, closed=True)
+    assert r.status_code == 409 and "OP10 is on L-9 now" in r.json()["detail"]
+    for field, value in (("machine_id", "L-8"), ("status", "waiting"), ("status", "done")):
+        r = put_job(client, shop, op={field: value})
+        assert r.status_code == 409
+        assert r.json()["detail"][0]["loc"] == ["body", "operations", 0, field]
+    clock("10:00")
+    client.post(f"/api/timelogs/{entry}/stop", json={"good": 1})
+    assert put_job(client, shop, closed=True).status_code == 200
+
+
+def test_deleting_a_start_made_by_mistake_puts_the_operation_back(client, shop, clock):
+    def status():
+        return client.get(f"/api/jobs/{shop['job']['id']}").json()["operations"][0]["status"]
+
+    first = start(client, shop, "setup").json()["id"]
+    clock("10:00")
+    client.post(f"/api/timelogs/{first}/stop", json={})
+    second = start(client, shop, "run").json()["id"]
+    assert client.delete(f"/api/timelogs/{second}").status_code == 204
+    assert status() == "running"  # the setup really happened
+    client.delete(f"/api/timelogs/{first}")
+    assert status() == "waiting" and client.get("/api/timelogs").json() == []
+
+
+def test_the_same_hours_cannot_be_logged_twice(client, shop, clock):
+    clock("12:00")
+
+    def add(a, b):
+        times = {"start": f"2027-01-04T{a}:00", "end": f"2027-01-04T{b}:00"}
+        return start(client, shop, "run", **times)
+
+    one = add("09:00", "10:00").json()
+    r = add("09:30", "11:00")
+    assert r.status_code == 409 and "J-1 OP10 logged from 04 Jan 09:00" in r.json()["detail"]
+    two = add("10:00", "11:00")
+    assert two.status_code == 201  # end to end is fine
+    path = f"/api/timelogs/{two.json()['id']}"
+    assert client.put(path, json=two.json() | {"good": 5}).status_code == 200
+    assert client.put(path, json=two.json() | {"start": "2027-01-04T09:15:00"}).status_code == 409
+    assert client.put(f"/api/timelogs/{one['id']}", json=one | {"end": None}).status_code == 409
+
+
+def test_a_time_with_a_zone_is_refused_not_a_crash(client, shop, clock):
+    assert start(client, shop, "run", start="2027-01-04T08:00:00Z").status_code == 422

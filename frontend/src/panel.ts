@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { ApiError } from './api'
 
+// a form with edits not yet saved, so leaving it by a click elsewhere can ask first
+let unsaved = false
+export const mayLeave = () => !unsaved || window.confirm('This job has changes that are not saved. Leave without saving them?')
+
+/** Marks the open form as having unsaved edits; also guards closing or reloading the browser tab. */
+export function useUnsaved(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return
+    unsaved = true
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', warn)
+    return () => { unsaved = false; removeEventListener('beforeunload', warn) }
+  }, [dirty])
+}
+
 // shared by every record panel (machines, operators, jobs)
 
 /** Runs a save or delete, keeping the busy flag and error; marks and focuses the field the backend rejected. */

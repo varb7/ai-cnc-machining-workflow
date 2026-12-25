@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NaiveDatetime, model_validator
 
 MachineType = Literal["lathe", "vmc", "hmc"]
 Day = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -184,8 +184,8 @@ class TimeLogFields(TimeLogStop):
 
     operator_id: int
     kind: LogKind
-    start: datetime
-    end: datetime | None = None  # none: still in progress
+    start: NaiveDatetime  # the shop's local time, with no zone
+    end: NaiveDatetime | None = None  # none: still in progress
 
     @model_validator(mode="after")
     def _ends_after_start(self):
@@ -200,8 +200,8 @@ class TimeLogStart(BaseModel):
     operation_id: int
     operator_id: int
     kind: LogKind
-    start: datetime | None = None
-    end: datetime | None = None
+    start: NaiveDatetime | None = None
+    end: NaiveDatetime | None = None
     good: int = Field(default=0, ge=0)
     scrap: int = Field(default=0, ge=0)
     note: str = ""

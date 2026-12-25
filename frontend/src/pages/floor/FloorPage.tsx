@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { Plate } from '../../components/Plate'
 import { Section } from '../../components/Section'
 import type { Floor, Operator, TimeLog } from '../../types'
 import { fmtDate, opNo, today } from '../jobs/data'
-import { fmtTime, ms } from '../schedule/time'
+import { dateOf, fmtTime, fmtWhen, ms } from '../schedule/time'
+import { useFresh } from '../../useFresh'
 import { EntryForm } from './EntryForm'
 import { Dur, Station } from './Station'
 
@@ -16,6 +17,8 @@ export function FloorPage() {
   const [entries, setEntries] = useState<TimeLog[]>([])
   const [day, setDay] = useState(today)
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
+  const [stale, setStale] = useState('') // why the last refresh failed, while the board stays up
+  const asked = useRef(0)
   const [open, setOpen] = useState<number | 'new' | null>(null)
   const [nowMs, setNowMs] = useState(() => Date.now()) // advanced by a timer, so running times count up
   // the server's clock, carried forward by the browser's, so running times count up between loads
@@ -23,20 +26,26 @@ export function FloorPage() {
   const clock = () => nowMs - offset
 
   const load = useCallback(() => {
+    const ask = ++asked.current // only the latest answer is shown, e.g. after changing the day twice
     return Promise.all([api<Floor>('/floor'), api<Operator[]>('/operators'), api<TimeLog[]>(`/timelogs?day=${day}`)])
       .then(([f, o, e]) => {
+        if (ask !== asked.current) return
         const t = Date.now()
         setOffset(t - ms(f.now)); setNowMs(t)
-        setFloor(f); setOperators(o); setEntries(e); setState('ready')
-      }, (e: Error) => setState(e.message))
+        setFloor(f); setOperators(o); setEntries(e); setState('ready'); setStale('')
+      }, (e: Error) => {
+        if (ask !== asked.current) return
+        // a missed refresh must not take the board away: someone may be typing a count into it
+        setStale(e.message); setState(s => (s === 'ready' ? s : e.message))
+      })
   }, [day])
 
   useEffect(() => { load() }, [load])
   useEffect(() => {
-    const t = setInterval(() => (document.hidden ? null : load()), REFRESH_MS)
     const c = setInterval(() => setNowMs(Date.now()), 15_000)
-    return () => { clearInterval(t); clearInterval(c) }
-  }, [load])
+    return () => clearInterval(c)
+  }, [])
+  useFresh(load, REFRESH_MS)
 
   if (state === 'loading') return <Plate><p className="notice">Reading the floor…</p></Plate>
   if (state !== 'ready' || !floor) {
@@ -62,6 +71,7 @@ export function FloorPage() {
           <h2 id="board-h">Machines</h2>
           <span className="label">{busy} of {floor.machines.length} working · as of {fmtTime(floor.now)}</span>
         </div>
+        {stale && <p className="form-error stale" role="alert">Not up to date: {stale.replace(/([^.?!])$/, '$1.')} This is the floor as of {fmtTime(floor.now)}.</p>}
         <Plate>
           {floor.machines.length === 0 ? (
             <p className="notice">No active machines. Add them, or mark them active, under <a href="#shop">Shop</a>.</p>
@@ -78,7 +88,7 @@ export function FloorPage() {
 
       <Section id="entries" title="Entries"
         count={<>{entries.length} {entries.length === 1 ? 'entry' : 'entries'} · {isToday ? 'today' : fmtDate(day)}</>}
-        addLabel="Add entry" onAdd={() => setOpen('new')} open={open !== null}
+        addLabel="Add entry" onAdd={() => setOpen('new')} open={open === 'new' || entry !== null}
         tools={
           <div className="tools">
             <label className="ctl day">
@@ -88,7 +98,7 @@ export function FloorPage() {
             <p>Click an entry to correct it. Add one that was not logged at the time.</p>
           </div>
         }
-        panel={open !== null && (
+        panel={(open === 'new' || entry) && (
           <EntryForm key={open} entry={entry} day={day} machines={floor.machines} operators={operators} onDone={done} onCancel={() => setOpen(null)} />
         )}>
         {entries.length === 0 ? (
@@ -106,7 +116,7 @@ export function FloorPage() {
                 const spent = ((e.end ? ms(e.end) : clock()) - ms(e.start)) / 60_000
                 return (
                   <tr key={e.id} className={open === e.id ? 'selected' : ''} onClick={() => setOpen(open === e.id ? null : e.id)}>
-                    <td className="nw">{fmtTime(e.start)}–{e.end ? fmtTime(e.end) : <span className="label">now</span>}</td>
+                    <td className="nw">{dateOf(e.start) === day ? fmtTime(e.start) : fmtWhen(e.start)}–{e.end ? fmtTime(e.end) : <span className="label">now</span>}</td>
                     <td className="code-cell">{e.machine_id}</td>
                     <th scope="row">
                       <button type="button" className="rowkey" aria-pressed={open === e.id}

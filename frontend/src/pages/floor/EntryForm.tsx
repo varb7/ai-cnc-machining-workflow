@@ -6,7 +6,8 @@ import { ConfirmDelete, Field, NumberInput } from '../shop/fields'
 
 // the backend sends "2027-01-04T09:00:00"; the browser's date-time box wants "2027-01-04T09:00"
 const toBox = (t: string | null) => (t ? t.slice(0, 16) : '')
-const fromBox = (v: string) => (v ? `${v}:00` : null)
+// a time left as it was keeps its seconds: rounding both ends down can make a short entry end as it starts
+const fromBox = (v: string, was: string | null = null) => (v === toBox(was) ? was : v ? `${v}:00` : null)
 
 type Props = {
   entry: TimeLog | null // null: a new entry for something that was not logged at the time
@@ -38,7 +39,7 @@ export function EntryForm({ entry, day, machines, operators, onDone, onCancel }:
   const save = (e: FormEvent) => {
     e.preventDefault()
     const body = {
-      operator_id: who, kind, start: fromBox(start), end: fromBox(end),
+      operator_id: who, kind, start: fromBox(start, entry?.start), end: fromBox(end, entry?.end),
       good: Number.isNaN(good) ? 0 : good, scrap: Number.isNaN(scrap) ? 0 : scrap, note,
     }
     run(entry ? send(`/timelogs/${entry.id}`, 'PUT', body) : send('/timelogs', 'POST', { ...body, operation_id: opId }))

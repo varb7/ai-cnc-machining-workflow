@@ -89,13 +89,14 @@ export function Files({ part, revision, files: given, onFiles }: {
     // a new part name waits for typing to pause; a reload after an add or a delete goes at once
     const again = lastPk.current === pk
     lastPk.current = pk
+    let live = true // the answer for a part name since changed is dropped
     const t = setTimeout(() => {
       api<PartFile[]>(`/files?${new URLSearchParams({ part: name })}`).then(
-        files => { setLoaded({ pk, files }); setLoadError(''); onFiles?.(files) },
-        (e: Error) => setLoadError(e.message),
+        files => { if (!live) return; setLoaded({ pk, files }); setLoadError(''); onFiles?.(files) },
+        (e: Error) => { if (live) setLoadError(e.message) },
       )
     }, again ? 0 : 300)
-    return () => clearTimeout(t)
+    return () => { live = false; clearTimeout(t) }
   }, [editable, name, pk, reload, onFiles])
 
   // a new part name starts clean (set during render, React's way to reset state on a prop change)

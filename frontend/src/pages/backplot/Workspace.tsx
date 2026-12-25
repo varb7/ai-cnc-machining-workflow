@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState, useEffect, type ReactNode } from 'react'
 import type { BackplotProblem, BackplotResult, Machine } from '../../types'
-import { fmtDur } from './format'
+import { fmtDur, keep } from './format'
 import { PathView } from './PathView'
 
 const Turned3D = lazy(() => import('./Turned3D'))
@@ -78,9 +78,11 @@ export function Workspace({ program, onChange, result, state, machine, fitKey, b
   state: 'idle' | 'drawing' | 'ready' | { error: string }; machine?: Machine; fitKey: unknown
   bar?: ReactNode; empty: string
 }) {
-  const [line, setLine] = useState<number | null>(null)
+  const [picked, setLine] = useState<number | null>(null)
+  // deleting or pasting over lines can leave the picked one past the end
+  const line = picked !== null && picked <= program.split('\n').length ? picked : null
   const [view, setView] = useState(() => (localStorage.getItem(VIEW) === '3d' ? '3d' : 'side'))
-  const pickView = (v: 'side' | '3d') => { setView(v); localStorage.setItem(VIEW, v) }
+  const pickView = (v: 'side' | '3d') => { setView(v); keep(VIEW, v) }
   const flagged = useMemo(
     () => new Set((result?.problems ?? []).filter(p => p.level !== 'note' && p.line).map(p => p.line)),
     [result],

@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import { Plate } from '../../components/Plate'
 import { Seal } from '../../components/Seal'
 import type { Calendar, Job, Machine, PlannedJob, Schedule } from '../../types'
-import { OP_STATUS, daysBetween, fmtDate, opNo } from '../jobs/data'
+import { useFresh } from '../../useFresh'
+import { OP_STATUS, fmtDate, opNo } from '../jobs/data'
 import { Chart } from './Chart'
-import { STATUS, dateOf, fmtTime, fmtWhen } from './time'
+import { STATUS, fmtTime, fmtWhen, margin } from './time'
 
-/** "2 days late", "on the due day", "3 days early" */
-function margin(j: PlannedJob) {
-  if (!j.finish) return ''
-  const d = daysBetween(j.due_date, dateOf(j.finish))
-  const n = Math.abs(d)
-  return d === 0 ? 'On the due day' : `${n} ${n === 1 ? 'day' : 'days'} ${d > 0 ? 'late' : 'early'}`
-}
+const REFRESH_MS = 5 * 60_000 // the plan moves with the clock and the floor log
 
 const StatusWord = ({ s }: { s: PlannedJob['status'] }) => (
   <span className={`label st-${s}`}>{STATUS[s]}</span>
@@ -26,15 +21,23 @@ export function SchedulePage() {
   const [calendar, setCalendar] = useState<Calendar | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'nocal' | string>('loading')
   const [selected, setSelected] = useState<number | null>(null)
+  const [stale, setStale] = useState('') // why the last recalculation failed, while the plan before it stays up
+  const [busy, setBusy] = useState(false)
   const panel = useRef<HTMLElement>(null)
 
-  useEffect(() => {
-    Promise.all([
+  const load = useCallback(() => {
+    return Promise.all([
       api<Schedule>('/schedule'), api<Job[]>('/jobs'), api<Machine[]>('/machines'), api<Calendar>('/calendar'),
     ]).then(([p, j, m, c]) => {
-      setPlan(p); setJobs(j); setMachines(m); setCalendar(c); setState('ready')
-    }, (e: Error) => setState(/calendar/i.test(e.message) ? 'nocal' : e.message))
+      setPlan(p); setJobs(j); setMachines(m); setCalendar(c); setState('ready'); setStale('')
+    }, (e: Error) => {
+      setStale(e.message)
+      setState(s => (s === 'ready' ? s : /calendar/i.test(e.message) ? 'nocal' : e.message))
+    })
   }, [])
+  useEffect(() => { load() }, [load])
+  useFresh(load, REFRESH_MS)
+  const recalculate = () => { setBusy(true); load().finally(() => setBusy(false)) }
 
   // Escape lets go of the selected job
   useEffect(() => {
@@ -94,7 +97,11 @@ export function SchedulePage() {
           <p className="key" aria-hidden="true">
             <span className="bar-key" /> planned <span className="bar-key running" /> running <span className="dots-key" /> idle
           </p>
+          <button className="btn" type="button" onClick={recalculate} disabled={busy}>Recalculate</button>
         </div>
+        {stale && (
+          <p className="form-error stale" role="alert">Not recalculated: {stale.replace(/([^.?!])$/, '$1.')} This is the plan of {fmtWhen(plan.computed_at)}.</p>
+        )}
         <Plate className={`chart-plate${sel ? ' split' : ''}`}>
           <div className="chart-col">
             <div className="chart-wrap">

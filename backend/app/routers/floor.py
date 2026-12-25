@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..services.progress import progress
 from ..services.scheduler import plan
+from .jobs import WITH_LOGS
 from .shop import DB, _get, _save
 
 router = APIRouter(prefix="/api", tags=["floor"])
@@ -73,13 +74,36 @@ def _check_times(start: datetime, end: datetime | None, t: datetime):
         raise HTTPException(422, "The end must be after the start")
 
 
+def _check_free(
+    db: Session, machine_id: str, start: datetime, end: datetime, but: int | None = None
+):
+    """A machine does one thing at a time: hours logged twice would spoil the actual times.
+    A minute of overlap is let through, as the correction form works in whole minutes."""
+    slack = timedelta(minutes=1)
+    q = select(models.TimeLog).where(
+        models.TimeLog.machine_id == machine_id,
+        models.TimeLog.start < end - slack,
+        models.TimeLog.end.is_(None) | (models.TimeLog.end > start + slack),
+    )
+    if but is not None:
+        q = q.where(models.TimeLog.id != but)
+    if log := db.scalars(q.order_by(models.TimeLog.start)).first():
+        op = log.operation
+        until = f"to {log.end:%d %b %H:%M}" if log.end else "and is still going"
+        raise HTTPException(
+            409,
+            f"{machine_id} already has {op.job.job_no} OP{(op.seq + 1) * 10} logged from "
+            f"{log.start:%d %b %H:%M} {until}; the times overlap",
+        )
+
+
 # ---- the board ----
 @router.get("/floor", response_model=schemas.Floor)
 def floor(db: DB):
     """Every active machine: what is on it now, and its open operations in planned order."""
     t = now()
     machines = db.scalars(select(models.Machine).order_by(models.Machine.id)).all()
-    jobs = db.scalars(select(models.Job).where(~models.Job.closed)).all()
+    jobs = db.scalars(select(models.Job).where(~models.Job.closed).options(WITH_LOGS)).all()
     calendar = db.get(models.ShopCalendar, 1)
     planned = {}
     if calendar is not None:
@@ -169,6 +193,8 @@ def start_log(body: schemas.TimeLogStart, db: DB):
     _check_times(start, body.end, t)
     if body.end is None and (busy := _open_on(db, op.machine_id)):
         raise _busy(busy)
+    if body.start is not None:
+        _check_free(db, op.machine_id, start, body.end or t)
     log = models.TimeLog(
         operation=op,
         machine_id=op.machine_id,
@@ -203,6 +229,8 @@ def update_log(log_id: int, body: schemas.TimeLogFields, db: DB):
     _check_times(body.start, body.end, now())
     if body.end is None and (busy := _open_on(db, log.machine_id, but=log.id)):
         raise _busy(busy)
+    if (body.start, body.end) != (log.start, log.end):
+        _check_free(db, log.machine_id, body.start, body.end or now(), but=log.id)
     for k, v in body.model_dump().items():
         setattr(log, k, v)
     return _out(_save(db, log))
@@ -210,7 +238,11 @@ def update_log(log_id: int, body: schemas.TimeLogFields, db: DB):
 
 @router.delete("/timelogs/{log_id}", status_code=204)
 def delete_log(log_id: int, db: DB):
-    db.delete(_get(db, models.TimeLog, log_id, "Entry"))
+    log = _get(db, models.TimeLog, log_id, "Entry")
+    op = log.operation
+    op.logs.remove(log)  # deletes it (delete-orphan)
+    if not op.logs and op.status == "running":
+        op.status = "waiting"  # started by mistake: the plan must not hold the machine for it
     db.commit()
     return Response(status_code=204)
 

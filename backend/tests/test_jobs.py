@@ -74,3 +74,12 @@ def test_sample_jobs(client, db):
     add_job(client, operations=[JOB["operations"][0] | {"machine_id": "L-1"}])
     assert client.delete("/api/jobs/sample").status_code == 204
     assert [j["job_no"] for j in client.get("/api/jobs").json()] == ["J-1"]
+
+
+def test_a_reopened_job_goes_to_the_bottom(client):
+    client.post("/api/machines", json=LATHE)
+    a, b, c = (add_job(client, job_no=n) for n in ("A", "B", "C"))
+    a = client.put(f"/api/jobs/{a['id']}", json=a | {"closed": True}).json()
+    client.put("/api/jobs/order", json=[c["id"], b["id"]])
+    client.put(f"/api/jobs/{a['id']}", json=a | {"closed": False})
+    assert [j["job_no"] for j in client.get("/api/jobs").json()] == ["C", "B", "A"]

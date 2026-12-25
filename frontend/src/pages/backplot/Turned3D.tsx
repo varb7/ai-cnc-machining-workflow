@@ -15,7 +15,7 @@ const n = (x: number) => x.toLocaleString('en', { maximumFractionDigits: 2 })
 function solid(t: Turned) {
   // rings where the outline bends, and closely along each thread so its turns show
   const rings = new Set(t.zs)
-  for (const th of t.threads) for (let z = th.z0; z <= th.z1; z += th.pitch / 24) rings.add(z)
+  for (const th of t.threads) for (let z = th.z0; z <= th.z1; z += Math.max(th.pitch / 24, (th.z1 - th.z0) / 1500)) rings.add(z)
   const zs = [...rings].sort((a, b) => a - b)
   const r = (z: number, a: number) => {
     const base = radiusAt(t, z)
@@ -189,7 +189,7 @@ export default function Turned3D({ moves, line, flagged }: {
         <span>Part {n(part.front - part.back)} mm long</span>
         <span>bar Ø{n(part.bar * 2)}, the largest diameter cut</span>
         {th && <span>thread {n(th.pitch)} mm pitch, {n(th.z1 - th.z0)} mm long</span>}
-        {part.inside && <span>drilling not drawn</span>}
+        {part.inside && <span>inside work not drawn</span>}
         <span className="drag">Drag to turn, scroll to zoom</span>
       </p>
     </div>

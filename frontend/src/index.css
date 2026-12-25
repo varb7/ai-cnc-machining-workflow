@@ -137,6 +137,8 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .form-error { margin: 0; padding: var(--s-3); border: 1px solid var(--late); color: var(--late); }
 .label.late { color: var(--late); }
+/* over a page that stays up while its refresh fails: above the plate, clear of its corner crosshairs */
+.form-error.stale { margin-bottom: var(--s-4); background: var(--plate); }
 
 /* ---- record pages (shop, jobs) ---- */
 .stack { display: grid; gap: var(--s-8); }
@@ -162,6 +164,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
   /* beside the panel, drop the columns the panel itself shows (controller, power, options) */
   .plate.split .records.machines :is(th, td):is(:nth-child(4), :nth-child(6), :nth-child(8)) { display: none; }
   .plate.split .records.jobs :is(.col-part, .col-time) { display: none; }
+  .plate.split .records.jobs .nw + .label { display: block; margin: 2px 0 0; }
   .plate.split .panel { max-height: calc(100dvh - 56px - 2 * var(--s-4)); overflow-y: auto; }
   .plate.split .panel .actions { position: sticky; bottom: calc(-1 * var(--s-5)); margin: 0 calc(-1 * var(--s-5)) calc(-1 * var(--s-5)); padding: var(--s-4) var(--s-5) var(--s-5); background: var(--plate); }
 }
@@ -225,7 +228,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 
 .records-wrap > .form-error { width: fit-content; margin: var(--s-4) var(--s-5) 0; background: var(--plate); }
 .records.jobs .rowkey { font: 500 13px var(--mono); letter-spacing: 0.06em; }
-.records .label.late { margin-left: var(--s-2); }
+.records .nw + .label { margin-left: var(--s-2); }
 .si { text-transform: none; } /* units keep their SI case inside uppercase labels */
 .records.jobs .order { width: 1%; padding-right: 0; color: var(--mute); font: 500 13px var(--mono); }
 .records.jobs.dragging { cursor: grabbing; user-select: none; }
@@ -348,6 +351,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .sec-head .note { margin: 0; flex-basis: 100%; color: var(--ink-2); }
 .head .btn { margin-left: auto; align-self: center; }
 
+.schedule-page .sec-head .key + .btn { margin-left: var(--s-3); }
 .schedule-page .plate.split { grid-template-columns: minmax(0, 1fr) minmax(340px, 400px); }
 .panel-head .close { margin: -6px 0 0 auto; align-self: center; }
 .verdict { margin: 0; color: var(--ink-2); }
@@ -397,6 +401,7 @@ a.btn { text-decoration: none; }
 .stop { grid-column: 2 / -1; display: grid; grid-template-columns: 140px 140px minmax(180px, 1fr) auto; align-items: end; gap: var(--s-3); padding-bottom: var(--s-4); }
 .stop-keys { display: flex; gap: var(--s-2); }
 .st-error { grid-column: 3; justify-self: end; width: fit-content; margin-bottom: var(--s-4); } /* under the keys it names */
+.over-count { grid-column: 1 / -1; margin: 0; font-weight: 500; color: var(--risk); }
 .over { font-weight: 500; color: var(--risk); white-space: nowrap; }
 
 .floor-page .plate.split { grid-template-columns: minmax(0, 1fr) minmax(360px, 420px); }
@@ -409,7 +414,7 @@ a.btn { text-decoration: none; }
 .hint.wide { grid-column: 1 / -1; margin-top: calc(-1 * var(--s-2)); }
 
 /* ---- parts ---- */
-.search { align-items: end; }
+.search { align-items: end; margin: var(--s-4) 0 var(--s-5); }
 .search .field.q { flex: 1 1 320px; max-width: 460px; }
 .search .field:not(.q) { width: 170px; }
 .search p { align-self: center; }
@@ -517,12 +522,18 @@ a.btn { text-decoration: none; }
   .st-error { grid-column: 2; justify-self: start; }
 }
 
+@media (min-width: 1101px) and (max-width: 1400px) {
+  .plate.split .records.jobs .col-qty { display: none; }
+  .plate.split .records.jobs :is(th, td) { padding-inline: var(--s-3); }
+}
+
 @media (max-width: 1100px) {
   .plate.split, :is(.jobs-page, .schedule-page, .floor-page) .plate.split { grid-template-columns: 1fr; }
   .panel { position: static; border-left: 0; border-top: 1px solid var(--ink); }
 }
 
 @media (max-width: 720px) {
+  .schedule-page .sec-head .key + .btn { margin-left: auto; }
   /* files: the name gets the row, size and date go under it; the 3D view takes the whole screen */
   .file-list li { grid-template-columns: 46px minmax(0, 1fr); }
   .file-meta { grid-column: 2; }

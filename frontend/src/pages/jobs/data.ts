@@ -37,9 +37,10 @@ export const isLate = (j: Job) => !j.closed && j.due_date < today()
 /** Whole days between two YYYY-MM-DD dates. */
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
-/** "Thu 3 Dec" */
-export const fmtDate = (d: string) =>
-  new Date(`${d}T00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+/** "Thu 3 Dec"; another year's date carries the year, "Mon 4 Jan 2027". */
+export const fmtDate = (d: string) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', {
+  weekday: 'short', day: 'numeric', month: 'short', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric',
+})
 
 /** Moves one open job to a new position and renumbers the open jobs' ranks; closed jobs stay after them. */
 export function moveJob(jobs: Job[], id: number, to: number): Job[] {

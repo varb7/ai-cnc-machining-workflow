@@ -2,9 +2,8 @@ import type { BackplotMove } from '../../types'
 
 /**
  * The part a lathe program leaves behind, worked out from its tool path: at each point along the bar,
- * the metal stops at the deepest the tool tip went there. Outside turning only; a drill on the centre
- * line, and the tool doing it, is left out (inside work would need the bar's bore, which the program
- * does not say).
+ * the metal stops at the deepest the tool tip went there. Outside turning only; drills and boring tools
+ * are left out (inside work would need the bar's bore, which the program does not say).
  */
 export type Turned = {
   zs: number[]; rs: number[] // the outside, back (chuck side) to front, radius at each Z
@@ -16,6 +15,29 @@ export type Turned = {
 
 const NOSE = 0.2 // half a typical tool tip (0.4 mm nose): a straight plunge leaves a groove this wide each side
 
+// not Math.max(...list): a long program has more points than a call can take arguments
+const most = (list: number[], from = -Infinity) => list.reduce((a, b) => Math.max(a, b), from)
+const least = (list: number[]) => list.reduce((a, b) => Math.min(a, b), Infinity)
+
+type Seg = { r0: number; z0: number; r1: number; z1: number }
+/**
+ * Tools that work inside a bore. After a cut along the bar a tool backs away from the metal: outwards when
+ * turning the outside, towards the centre line when boring. Each tool goes by what it does most.
+ */
+function boringTools(moves: BackplotMove[], segs: (m: BackplotMove) => Seg[]) {
+  const votes = new Map<number, number>()
+  let along = false, tool = -1
+  for (const m of moves) {
+    if (m.tool !== tool) { tool = m.tool; along = false }
+    for (const s of segs(m)) {
+      const dr = s.r1 - s.r0
+      if (along && Math.abs(dr) > 1e-6) { votes.set(tool, (votes.get(tool) ?? 0) + Math.sign(dr)); along = false }
+      if (m.kind !== 'rapid' && Math.abs(s.z1 - s.z0) > Math.max(0.5, Math.abs(dr))) along = true
+    }
+  }
+  return [...votes].filter(([, v]) => v < 0).map(([t]) => t)
+}
+
 export function turnedPart(moves: BackplotMove[]): Turned | null {
   const segs = (m: BackplotMove) => m.pts.slice(1).map((q, i) => {
     const p = m.pts[i]
@@ -23,27 +45,28 @@ export function turnedPart(moves: BackplotMove[]): Turned | null {
   })
   // a tool that feeds along the centre line into the part, past its faced end, is drilling; a contour that
   // starts on the centre line (a ball or a point) only comes up to the face
-  const faced = Math.max(0, ...moves.filter(m => m.kind === 'cut').flatMap(segs)
-    .filter(s => s.z0 === s.z1 && s.low < 0.05).map(s => s.z0))
+  const faced = most(moves.filter(m => m.kind === 'cut').flatMap(segs)
+    .filter(s => s.z0 === s.z1 && s.low < 0.05).map(s => s.z0), 0)
   const drills = new Set(moves.filter(m => m.kind === 'cut' && segs(m).some(s =>
     s.r0 < 0.5 && s.r1 < 0.5 && Math.abs(s.z1 - s.z0) > 0.5 && Math.min(s.z0, s.z1) < faced - 0.5)).map(m => m.tool))
-  const cuts = moves.filter(m => m.kind !== 'rapid' && !drills.has(m.tool))
+  const inner = new Set([...drills, ...boringTools(moves, segs)])
+  const cuts = moves.filter(m => m.kind !== 'rapid' && !inner.has(m.tool))
   const all = cuts.flatMap(segs)
   if (!all.length) return null
 
   // the ends: a cut to the centre near the front faces the part, one near the back parts it off
   const zAll = all.flatMap(s => [s.z0, s.z1])
-  const zmin = Math.min(...zAll), zmax = Math.max(...zAll), mid = (zmin + zmax) / 2
+  const zmin = least(zAll), zmax = most(zAll), mid = (zmin + zmax) / 2
   // (a face or part-off usually runs a little past the centre, to X-1 or so)
   const centre = all.filter(s => s.z0 === s.z1 && s.low < 0.05).map(s => s.z0)
   const faces = centre.filter(z => z > mid), offs = centre.filter(z => z <= mid)
-  const front = faces.length ? Math.min(...faces) : zmax
-  const back = offs.length ? Math.max(...offs) : zmin
+  const front = faces.length ? least(faces) : zmax
+  const back = offs.length ? most(offs) : zmin
   if (front - back < 0.5) return null
 
   const inPart = (z: number) => z > back + 1e-6 && z < front - 1e-6
   const radii = all.flatMap(s => [inPart(s.z0) ? s.r0 : 0, inPart(s.z1) ? s.r1 : 0])
-  const bar = Math.max(...radii) || Math.max(...all.flatMap(s => [s.r0, s.r1]))
+  const bar = most(radii) || most(all.flatMap(s => [s.r0, s.r1]))
 
   // the outside, sampled finely along Z; threads are drawn on top of it, not cut into it here
   const dz = Math.max(0.02, (front - back) / 4000)
@@ -93,7 +116,7 @@ export function turnedPart(moves: BackplotMove[]): Turned | null {
       zs.push(Math.min(back + i * dz, front)); rs.push(r[i])
     }
   }
-  return { zs, rs, bar, back, front, threads: kept, inside: drills.size > 0 }
+  return { zs, rs, bar, back, front, threads: kept, inside: inner.size > 0 }
 }
 
 /** The outside's radius at z, between the sampled points. */

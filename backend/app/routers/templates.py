@@ -90,6 +90,8 @@ def _tuning(db: Session, kind: str) -> schemas.Tuning:
     }
     for job in db.scalars(select(models.Job).where(models.Job.template.is_not(None))):
         rule = job.template.get("rule", [])
+        if len(rule) != len(job.operations):
+            continue  # the planner changed the route: the rules' times no longer line up with it
         for op, r in zip(job.operations, rule, strict=False):
             pr = progress(op, job.quantity, now)
             for scope in ("template", "shop") if job.template.get("kind") == kind else ("shop",):

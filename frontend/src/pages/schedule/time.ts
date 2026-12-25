@@ -1,4 +1,5 @@
-import type { JobStatus, Schedule } from '../../types'
+import type { JobStatus, PlannedJob, Schedule } from '../../types'
+import { daysBetween, fmtDate } from '../jobs/data'
 
 /** A working day's width on the chart: the days share the plate's width, within these limits (then it scrolls).
  *  Only working time is drawn: nights and closed days are left out. */
@@ -26,8 +27,7 @@ export function axis(days: Schedule['days'], dayW: number) {
 export const fmtTime = (t: string) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
 /** "Sat 5 Dec, 18:38" */
-export const fmtWhen = (t: string) =>
-  `${new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}, ${fmtTime(t)}`
+export const fmtWhen = (t: string) => `${fmtDate(dateOf(t))}, ${fmtTime(t)}`
 
 export const STATUS: Record<JobStatus, string> = {
   on_time: 'On time', at_risk: 'At risk', late: 'Late', blocked: 'Blocked', finished: 'Finished',
@@ -35,3 +35,11 @@ export const STATUS: Record<JobStatus, string> = {
 
 /** Calendar date of a local timestamp, comparable with due_date as text. */
 export const dateOf = (t: string) => t.slice(0, 10)
+
+/** "2 days late", "On the due day", "3 days early" */
+export function margin(j: PlannedJob) {
+  if (!j.finish) return ''
+  const d = daysBetween(j.due_date, dateOf(j.finish))
+  const n = Math.abs(d)
+  return d === 0 ? 'On the due day' : `${n} ${n === 1 ? 'day' : 'days'} ${d > 0 ? 'late' : 'early'}`
+}

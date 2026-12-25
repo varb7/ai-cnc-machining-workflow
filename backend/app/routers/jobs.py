@@ -1,17 +1,22 @@
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .. import models, schemas
 from .shop import DB, _get, _save
 
 router = APIRouter(prefix="/api", tags=["jobs"])
 
+# load every job's operations (and floor log) in one go, not with a query for each job and operation
+WITH_OPS = selectinload(models.Job.operations)
+WITH_LOGS = WITH_OPS.selectinload(models.Operation.logs)
+
 
 @router.get("/jobs", response_model=list[schemas.Job])
 def list_jobs(db: DB):
     """Open jobs first, in priority order, then closed ones."""
-    return db.scalars(select(models.Job).order_by(models.Job.closed, models.Job.rank)).all()
+    order = (models.Job.closed, models.Job.rank, models.Job.due_date, models.Job.id)  # as the plan
+    return db.scalars(select(models.Job).order_by(*order).options(WITH_OPS)).all()
 
 
 # fixed paths come before /jobs/{job_id}, which would otherwise try to read "order" as an id
@@ -43,14 +48,18 @@ def get_job(job_id: int, db: DB):
 
 @router.post("/jobs", response_model=schemas.Job, status_code=201)
 def create_job(body: schemas.JobFields, db: DB):
-    last = db.scalar(select(func.max(models.Job.rank)))
-    row = models.Job(rank=0 if last is None else last + 1)  # a new job goes to the bottom
+    row = models.Job(rank=_bottom(db))
     return _save(db, _apply(db, row, body))
 
 
 @router.put("/jobs/{job_id}", response_model=schemas.Job)
 def update_job(job_id: int, body: schemas.JobFields, db: DB):
-    return _save(db, _apply(db, _get(db, models.Job, job_id, "Job"), body))
+    row = _get(db, models.Job, job_id, "Job")
+    reopened = row.closed and not body.closed
+    _apply(db, row, body)
+    if reopened:  # its old place in the order went to other jobs
+        row.rank = _bottom(db)
+    return _save(db, row)
 
 
 @router.delete("/jobs/{job_id}", status_code=204)
@@ -63,6 +72,12 @@ def delete_job(job_id: int, db: DB):
     db.delete(job)
     db.commit()
     return Response(status_code=204)
+
+
+def _bottom(db: Session) -> int:
+    """The priority after every other job: where a new or reopened job goes."""
+    last = db.scalar(select(func.max(models.Job.rank)))
+    return 0 if last is None else last + 1
 
 
 def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
@@ -90,14 +105,15 @@ def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
     if unknown:
         raise HTTPException(422, unknown)
 
-    for k, v in body.model_dump(exclude={"operations"}).items():
-        setattr(row, k, v)
     old = {op.id: op for op in row.operations}
+    _keep_what_is_on_a_machine(old, body)
     kept = {o.id for o in body.operations}
     logged = [op for op in row.operations if op.id not in kept and op.logs]
     if logged:
         no = f"OP{(logged[0].seq + 1) * 10}"
         raise HTTPException(422, f"{no} has time logged on the floor, so it cannot be removed")
+    for k, v in body.model_dump(exclude={"operations"}).items():
+        setattr(row, k, v)
     ops = []
     for seq, o in enumerate(body.operations):
         op = old.get(o.id) or models.Operation()
@@ -107,3 +123,20 @@ def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
         ops.append(op)
     row.operations = ops  # operations left out of the body are deleted (delete-orphan)
     return row
+
+
+def _keep_what_is_on_a_machine(old: dict[int, models.Operation], body: schemas.JobFields) -> None:
+    """While the floor log has an operation on a machine, the job cannot close, move or finish it:
+    the entry would be left running with no way to see what it belongs to."""
+    new = {o.id: (i, o) for i, o in enumerate(body.operations)}
+    for op in old.values():
+        if not any(lg.end is None for lg in op.logs) or op.id not in new:
+            continue  # a logged operation left out of the body is refused by the caller
+        i, o = new[op.id]
+        now = f"on {op.machine_id} now; stop it on the Floor log first"
+        if body.closed:
+            raise HTTPException(409, f"OP{(op.seq + 1) * 10} is {now}")
+        for field in ("machine_id", "status"):
+            if getattr(o, field) != getattr(op, field):
+                loc = ["body", "operations", i, field]
+                raise HTTPException(409, [{"loc": loc, "msg": f"cannot change: it is {now}"}])

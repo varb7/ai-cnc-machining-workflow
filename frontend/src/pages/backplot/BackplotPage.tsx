@@ -3,6 +3,7 @@ import { api, send } from '../../api'
 import { Plate } from '../../components/Plate'
 import type { BackplotResult, Machine } from '../../types'
 import example from './example.nc?raw'
+import { keep } from './format'
 import { Workspace } from './Workspace'
 
 // the last program and machine, so a reload does not lose a pasted program (an operation's viewer sets them too)
@@ -28,8 +29,8 @@ export function BackplotPage() {
 
   // drawn again a moment after typing stops; only the latest answer is shown
   useEffect(() => {
-    localStorage.setItem(KEPT, program)
-    localStorage.setItem(KEPT_MACHINE, machineId)
+    keep(KEPT, program)
+    keep(KEPT_MACHINE, machineId)
     if (!machineId || !program.trim()) return
     const ask = ++asked.current
     const t = setTimeout(() => {

@@ -10,7 +10,7 @@ import asyncio
 import logging
 import shutil
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from .db import DB_PATH
@@ -48,7 +48,8 @@ def backup(
 
 
 def backup_files(store: Path = FILES_DIR, folder: Path = BACKUPS / "files") -> int:
-    """Copies files not yet in the backup; never removes one, so a file taken off a part stays."""
+    """Copies files not yet in the backup; never loses one, so a file taken off a part stays, and
+    one replaced under the same name keeps its earlier copy, named with the date it was added."""
     copied = 0
     if not store.exists():
         return copied
@@ -56,8 +57,14 @@ def backup_files(store: Path = FILES_DIR, folder: Path = BACKUPS / "files") -> i
         if not src.is_file() or src.suffix == ".part":  # .part: an upload still arriving
             continue
         out = folder / src.relative_to(store)
-        if out.exists() and out.stat().st_size == src.stat().st_size:
-            continue
+        if out.exists():
+            was, now = out.stat(), src.stat()
+            # size alone is not enough: a program edited by one digit is as long as before.
+            # copies keep the file's time; 2 s allows for the coarse clock of a USB stick
+            if was.st_size == now.st_size and abs(was.st_mtime - now.st_mtime) <= 2:
+                continue
+            stamp = f"{datetime.fromtimestamp(was.st_mtime):%Y-%m-%d %H%M%S}"
+            out.replace(out.with_name(f"{out.stem} (added {stamp}){out.suffix}"))
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, out)
         copied += 1

@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from .. import files, models, schemas
 from ..services.progress import progress
+from .jobs import WITH_LOGS
 from .shop import DB
 
 router = APIRouter(prefix="/api", tags=["parts"])
@@ -71,7 +72,7 @@ def search_parts(
     words = q.lower().split()
     now = datetime.now()
     groups: dict[str, list[models.Job]] = {}
-    for job in db.scalars(select(models.Job)):
+    for job in db.scalars(select(models.Job).options(WITH_LOGS)):
         if _matches(job, words) and _near(job.dia_mm, dia) and _near(job.length_mm, length):
             groups.setdefault(files.part_key(job.part), []).append(job)
 

@@ -32,13 +32,14 @@ export function TemplatePicker({ material, onEstimate, onClear }: {
   const key = JSON.stringify([kind, filled, material])
   useEffect(() => {
     if (!tpl || !ready) return
+    let live = true // an answer for sizes since changed, or for a template since dropped, must not fill the form
     const t = setTimeout(() => {
       send<Estimate>(`/templates/${tpl.kind}/estimate`, 'POST', { dims: filled, material }).then(
-        e => { setAnswer({ key, est: e }); setApplied(`Ø${n(e.dia_mm)} × ${n(e.length_mm)} mm`); onEstimate(e, filled, tpl.name) },
-        (e: ApiError) => setAnswer({ key, error: e }),
+        e => { if (!live) return; setAnswer({ key, est: e }); setApplied(`Ø${n(e.dia_mm)} × ${n(e.length_mm)} mm`); onEstimate(e, filled, tpl.name) },
+        (e: ApiError) => { if (live) setAnswer({ key, error: e }) },
       )
     }, 300)
-    return () => clearTimeout(t)
+    return () => { live = false; clearTimeout(t) }
     // key holds every input the request uses; onEstimate is a fresh function each render
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready])

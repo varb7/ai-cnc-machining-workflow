@@ -142,3 +142,27 @@ def test_schedule_endpoint(client, db):
     assert j2401["status"] == "late"  # it was due two days ago
     for o in s["operations"]:
         assert o["start"] < o["end"]
+
+
+def test_job_finishes_with_its_last_operation_even_if_a_later_one_runs_first():
+    j = job(1, 0, 1, [op("L-1", 0, 300), op("V-1", 0, 60, "running")])
+    p = plan([j], MACHINES, cal(), MON)
+    assert p.jobs[0].finish == at(4, 13)  # OP10 takes 5 h; OP20 alone would say 09:00
+
+
+def test_what_the_floor_log_has_on_the_machine_goes_first():
+    urgent = job(1, 0, 1, [op("L-1", 0, 60, "running")])  # started earlier, off the machine now
+    on_now = job(2, 1, 1, [op("L-1", 0, 60, "running")])
+    on_now.operations[0].logs = [NS(kind="run", start=MON, end=None, good=0, scrap=0)]
+    p = plan([urgent, on_now], MACHINES, cal(), MON)
+    assert [o.job_id for o in p.operations] == [2, 1]
+
+
+def test_a_mistyped_job_is_blocked_and_does_not_stop_the_plan():
+    for status in ("waiting", "running"):
+        wrong = job(1, 0, 10**9, [op("L-1", 0, 50, status)])
+        far = job(2, 1, 1, [op("L-1", 0, 60)], due=date(9999, 12, 31))
+        p = plan([wrong, far], MACHINES, cal(), MON)
+        assert [j.status for j in p.jobs] == ["blocked", "on_time"]
+        assert "check the quantity" in p.jobs[0].problem
+        assert times(p, 2) == [("L-1", at(4, 8), at(4, 9))]

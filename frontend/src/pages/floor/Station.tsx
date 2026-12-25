@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { send } from '../../api'
 import type { FloorMachine, FloorOp, LogKind, Operator } from '../../types'
-import { opNo } from '../jobs/data'
-import { fmtTime, ms } from '../schedule/time'
+import { opNo, today } from '../jobs/data'
+import { dateOf, fmtTime, fmtWhen, ms } from '../schedule/time'
 import { NumberInput } from '../shop/fields'
 
 /** "1 h 12 min", units in mono beside the figures (the Unit Rule). */
@@ -88,7 +88,7 @@ export function Station({ m, operators, clock, onChanged }: Props) {
               <strong>{cur.job_no} {opNo(cur.seq)}</strong>{cur.op_name && <OpName name={cur.op_name} />}
             </p>
             <p className="st-meta">
-              Since {fmtTime(cur.start)} · <Dur min={(clock() - ms(cur.start)) / 60_000} /> · {cur.operator}
+              Since {dateOf(cur.start) === today() ? fmtTime(cur.start) : fmtWhen(cur.start)} · <Dur min={(clock() - ms(cur.start)) / 60_000} /> · {cur.operator}
             </p>
             {curOp && <Counts o={curOp} />}
           </>
@@ -157,7 +157,7 @@ export function Station({ m, operators, clock, onChanged }: Props) {
         <form className="stop" onSubmit={stop} aria-label={`Stop ${cur.kind} on ${m.id}`}>
           <label className="field">
             <span className="label">Good parts</span>
-            <span className="ctl big"><NumberInput value={good} onChange={setGood} min={0} step="1" required={false} autoFocus /></span>
+            <span className="ctl big"><NumberInput value={good} onChange={setGood} min={0} step="1" required={cur.kind === 'run'} autoFocus /></span>
           </label>
           <label className="field">
             <span className="label">Scrap</span>
@@ -167,6 +167,12 @@ export function Station({ m, operators, clock, onChanged }: Props) {
             <span className="label">Note</span>
             <span className="ctl big"><input value={note} onChange={e => setNote(e.target.value)} placeholder="Insert changed, chips on part…" /></span>
           </label>
+          {/* likely a slip of the finger, but extra parts do happen: said, not refused */}
+          {curOp && good > curOp.left && (
+            <p className="over-count" role="status">
+              That makes {n(curOp.good + good)} of {n(curOp.quantity)}: {n(good - curOp.left)} more than the order. Check the count.
+            </p>
+          )}
           <span className="stop-keys">
             <button className="btn primary big" type="submit" disabled={busy}>{busy ? 'Saving…' : `Stop ${cur.kind}`}</button>
             <button className="btn big" type="button" onClick={() => setStopping(false)} disabled={busy}>Cancel</button>

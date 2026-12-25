@@ -65,7 +65,7 @@ function newJobFrom(p: Part) {
     return {
       ...newOp(), name: o.name, machine_id: o.machine_id, program_file_id: o.program_file_id,
       setup_min: Math.round(setup ?? o.setup_min),
-      cycle_min: Math.round((cycle ?? o.cycle_min) * 100) / 100,
+      cycle_min: Math.max(0.01, Math.round((cycle ?? o.cycle_min) * 100) / 100),
     }
   })
   const sources = [...from]
@@ -99,8 +99,10 @@ export function PartsPage() {
     if (q.trim()) params.set('q', q.trim())
     if (dia > 0) params.set('dia', String(dia))
     if (length > 0) params.set('length', String(length))
-    const t = setTimeout(() => api<Part[]>(`/parts?${params}`).then(p => { setParts(p); setError('') }, (e: Error) => setError(e.message)), 200)
-    return () => clearTimeout(t)
+    let live = true // a slow answer to an earlier search must not replace a later one
+    const t = setTimeout(() => api<Part[]>(`/parts?${params}`).then(
+      p => { if (live) { setParts(p); setError('') } }, (e: Error) => { if (live) setError(e.message) }), 200)
+    return () => { live = false; clearTimeout(t) }
   }, [q, dia, length])
 
   if (error && parts === null) {
@@ -144,6 +146,7 @@ export function PartsPage() {
         </label>
         <p>Every word must match. A size finds parts within 20% of it.</p>
       </form>
+      {error && <p className="form-error stale" role="alert">Not searched: {error.replace(/\.$/, '')}. The list below is from the search before.</p>}
 
       <Plate>
         {parts === null ? (

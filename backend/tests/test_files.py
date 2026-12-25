@@ -1,3 +1,5 @@
+import os
+
 from app import backup, files
 from tests.test_jobs import add_job
 from tests.test_shop import LATHE
@@ -91,3 +93,18 @@ def test_windows_device_names_get_a_suffix(client, store):
     assert (store / "AUX_" / "nul_" / "con_.step").exists()
     assert files.safe_name("lpt1.tar.pdf") == "lpt1.tar_.pdf"
     assert files.safe_name("COM10.step") == "COM10.step"  # only COM1-9 are kept by Windows
+
+
+def test_backup_keeps_both_versions_of_a_program_replaced_under_its_name(client, store, tmp_path):
+    """One digit changed: same name, same length. The backup must hold the new one and the old."""
+    out = tmp_path / "backups" / "files"
+    f = upload(client, "Pin", "O1.nc", data=b"G1 Z-30.").json()
+    old = store / "Pin" / "no revision" / "O1.nc"
+    os.utime(old, (1_800_000_000, 1_800_000_000))
+    backup.backup_files(store, out)
+    client.delete(f"/api/files/{f['id']}")
+    upload(client, "Pin", "O1.nc", data=b"G1 Z-80.")
+    assert backup.backup_files(store, out) == 1
+    folder = out / "Pin" / "no revision"
+    assert (folder / "O1.nc").read_bytes() == b"G1 Z-80."
+    assert [p.read_bytes() for p in folder.glob("O1 (added *).nc")] == [b"G1 Z-30."]

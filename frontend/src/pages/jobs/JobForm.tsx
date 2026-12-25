@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { send } from '../../api'
 import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type Operation, type PartFile } from '../../types'
 import { Field, FormActions, NumberInput } from '../shop/fields'
-import { usePanelFocus, useSubmit } from '../../panel'
+import { usePanelFocus, useSubmit, useUnsaved } from '../../panel'
 import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
 import { TemplatePicker } from './TemplatePicker'
 import { Files } from '../../components/Files'
@@ -33,6 +33,8 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
   const [stored, setStored] = useState(record) // what the backend holds; Close job sends only this
   const { form, heading } = usePanelFocus(isNew)
   const { busy, error, run } = useSubmit(form)
+  // a job prefilled from a past one is unsaved from the start
+  useUnsaved((isNew && !!note) || JSON.stringify(body(j)) !== JSON.stringify(body(stored)))
   const set = (patch: Partial<Job>) => setJ(prev => ({ ...prev, ...patch }))
   const ops = j.operations as Op[]
   const setOps = (operations: Op[]) => set({ operations })

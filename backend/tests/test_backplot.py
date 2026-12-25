@@ -321,3 +321,84 @@ def test_an_operation_refuses_a_file_that_is_not_a_program(client, store):
         json=JOB | {"operations": [JOB["operations"][0] | {"program_file_id": pdf["id"]}]},
     )
     assert r.status_code == 422 and r.json()["detail"][0]["loc"][-1] == "program_file_id"
+
+
+# ---- passes, reused line numbers and limits ----
+@pytest.mark.parametrize("again", ["X18.7\nX18.3", "G92 X18.7\nG92 X18.3"])
+def test_g92_keeps_threading_when_a_line_gives_only_the_next_x(again):
+    # three passes of 25 mm (Z5 to Z-20) at 1000 rpm x 1.5 mm = 25 mm/s: 1 s each
+    r = run(f"G97 S1000 M3\nG0 X22. Z5.\nG92 X19.2 Z-20. F1.5\n{again}\nM30")
+    threads = [m for m in r.moves if m.kind == "thread"]
+    assert [m.pts for m in threads] == [[(x, 5), (x, -20)] for x in (19.2, 18.7, 18.3)]
+    assert r.cut_s == pytest.approx(3)
+
+
+def test_g90_keeps_turning_and_forgets_its_box_after_another_move():
+    r = run("G97 S1000 M3\nG0 X52. Z2.\nG90 X48. Z-20. F0.2\nX46.\nG0 X60. Z2.\nG90 X44.\nM30")
+    along = [m.pts[1] for m in r.moves if m.kind == "cut" and m.pts[0][0] == m.pts[1][0]]
+    assert along == [(48, -20), (46, -20)]  # the last G90 has no Z of its own: nothing along Z
+
+
+def test_a_reused_line_number_means_the_shape_after_the_cycle():
+    tool = "G0 X52. Z2.\nG71 U5. R0.5\nG71 P10 Q20 F0.2\nN10 G0 X30.\nN20 G1 Z{z}\nG70 P10 Q20\n"
+    r = run("G97 S1000 M3\n" + tool.format(z="-20.") + tool.format(z="-5.") + "M30")
+    deepest = {m.line: min(z for _, z in m.pts) for m in r.moves if m.kind == "cut"}
+    # lines 4 and 6: the first tool's cycle and its shape, run again by G70; 10 and 12: the second's
+    assert (deepest[4], deepest[6], deepest[10], deepest[12]) == (-20, -20, -5, -5)
+    assert r.problems == [p for p in r.problems if p.level == "note"]
+
+
+def test_a_reused_line_number_it_has_to_choose_between_is_said():
+    r = run(
+        "G97 S1000 M3\nN10 G0 X30.\nN20 G1 Z-5. F0.1\nN10 G0 X40.\nN20 G1 Z-9.\n"
+        "G0 X52. Z2.\nG70 P10 Q20\nM30"
+    )
+    assert any("N10 is in the program 2 times; the one on line 4" in p.text for p in r.problems)
+
+
+@pytest.mark.parametrize(
+    "program, words",
+    [
+        ("G71 U2. R0.5\nG71 P10 Q20 F0.2\nN10 M8\nN20 M9", "no moves between N10 and N20"),
+        ("N10 G0 X30.\nG70 P10 Q20\nN20 G1 Z-5. F0.1", "inside the shape of a G70"),
+        ("G76 P010060 Q0 R0.02\nG76 X18. Z-20. P50000 Q1 F1.5", "thousands of passes"),
+        ("G75 R0.5\nG75 X40. Z-10. P1.5 Q2000 F0.05", "P must have no decimal point"),
+        ("G1 X40. A45. F0.1", "by its angle"),
+    ],
+)
+def test_programs_that_used_to_crash_hang_or_pass_silently(program, words):
+    r = run(f"G97 S1000 M3\nG0 X52. Z2.\n{program}\nM30")
+    assert not r.complete
+    assert any(words in p.text for p in errors(r)), r.problems
+
+
+def test_corner_radius_on_a_g1_is_said():
+    r = run("G97 S1000 M3\nG0 X20. Z0.\nG1 X40. R3. F0.1\nM30")
+    assert r.complete and any("corner radius (R)" in p.text for p in r.problems)
+
+
+def test_tool_and_spindle_on_the_g50_line():
+    r = run("G50 S2000 T0303 M3\nG97 S1000\nG0 X50. Z0.\nG1 Z-100. F0.2\nM30")
+    assert r.complete and r.cut_s == pytest.approx(30)  # 100 mm at 200 mm/min
+    assert [t["tool"] for t in r.tools] == [3]
+
+
+def test_g50_above_the_machine_top_speed_warns():
+    r = run("G50 S6000\nG0 X50. Z0.\nG96 S200 M3\nG1 X0. F0.2\nM30")
+    assert any("tops out at 4,000 rpm" in p.text for p in r.problems)
+
+
+def test_g97_without_s_holds_the_speed_g96_had():
+    # 157.08 m/min at diameter 50 is 1000 rpm; 100 mm at 0.2 mm x 1000 rpm = 30 s
+    r = run(f"G96 S{50 * math.pi:.6f} M3\nG0 X50. Z0.\nG97\nG1 Z-100. F0.2\nM30")
+    assert r.cut_s == pytest.approx(30)
+
+
+def test_inch_pecks_count_ten_thousandths():
+    # X2.0 to X1.5 is 0.25 in deep; P500 is 0.05 in: 5 pecks
+    r = run("G20 G97 S1000 M3\nG0 X2. Z-.2\nG75 R.02\nG75 X1.5 Z-.2 P500 F.004\nM30")
+    assert sum(m.kind == "cut" for m in r.moves) == 5
+
+
+def test_byte_order_mark_is_not_part_of_the_program():
+    assert run("\ufeff%\nO1\nG97 S1000 M3\nG0 X50. Z0.\nG1 Z-10. F0.1\nM30\n%").complete

@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { BackplotPage } from './pages/backplot/BackplotPage'
 import { FloorPage } from './pages/floor/FloorPage'
 import { JobsPage } from './pages/jobs/JobsPage'
 import { PartsPage } from './pages/parts/PartsPage'
 import { SchedulePage } from './pages/schedule/SchedulePage'
 import { ShopPage } from './pages/shop/ShopPage'
+import { mayLeave } from './panel'
+import { useFresh } from './useFresh'
 
 const PAGES = {
   schedule: {
@@ -51,9 +54,9 @@ export default function App() {
     return () => removeEventListener('hashchange', onHash)
   }, [])
 
-  useEffect(() => {
-    api('/health').then(() => setOnline(true), () => setOnline(false))
-  }, [])
+  const check = () => { api('/health').then(() => setOnline(true), () => setOnline(false)) }
+  useEffect(check, [])
+  useFresh(check, 20_000) // the status follows the backend, not only how it was at first
 
   const page = PAGES[tab]
   return (
@@ -62,7 +65,8 @@ export default function App() {
         <div className="wordmark">ShopPlan</div>
         <nav className="tabs" aria-label="Sections">
           {Object.entries(PAGES).map(([id, p]) => (
-            <a key={id} href={`#${id}`} aria-current={tab === id ? 'page' : undefined}>{p.label}</a>
+            <a key={id} href={`#${id}`} onClick={e => { if (tab !== id && !mayLeave()) e.preventDefault() }}
+              aria-current={tab === id ? 'page' : undefined}>{p.label}</a>
           ))}
         </nav>
         <div className={`conn label ${online === null ? '' : online ? 'on' : 'off'}`} role="status">
@@ -76,8 +80,10 @@ export default function App() {
           <p>{page.intro}</p>
           {tab === 'schedule' && <a className="btn" href="#jobs/new">New job</a>}
         </div>
-        {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage />
-          : tab === 'parts' ? <PartsPage /> : tab === 'backplot' ? <BackplotPage /> : <ShopPage />}
+        <ErrorBoundary key={tab}>
+          {tab === 'schedule' ? <SchedulePage /> : tab === 'jobs' ? <JobsPage /> : tab === 'floor' ? <FloorPage />
+            : tab === 'parts' ? <PartsPage /> : tab === 'backplot' ? <BackplotPage /> : <ShopPage />}
+        </ErrorBoundary>
       </main>
     </>
   )

@@ -34,12 +34,16 @@ export function PathView({ moves, fitKey, line, flagged, onPick }: {
 }) {
   const svg = useRef<SVGSVGElement>(null)
   const fit = useMemo(() => fitOf(moves), [moves])
-  const [view, setView] = useState<View>(fit)
+  // null until the reader zooms or pans: the frame then follows whatever is drawn
+  const [picked, setView] = useState<View | null>(null)
+  const view = picked ?? fit
+  const latestFit = useRef(fit)
+  useEffect(() => { latestFit.current = fit })
   const drag = useRef<{ px: number; py: number; v: View; moved: boolean } | null>(null)
 
   // a new program, machine or example is framed afresh; an edit keeps the zoom the reader chose
   const [framed, setFramed] = useState(fitKey)
-  if (framed !== fitKey) { setFramed(fitKey); setView(fit) }
+  if (framed !== fitKey) { setFramed(fitKey); setView(null) }
 
   const unitsPerPx = () => {
     const m = svg.current?.getScreenCTM()
@@ -51,7 +55,8 @@ export function PathView({ moves, fitKey, line, flagged, onPick }: {
     const p = new DOMPoint(cx, cy).matrixTransform(m.inverse())
     return { x: p.x, y: p.y }
   }
-  const zoom = (k: number, at?: { x: number; y: number }) => setView(v => {
+  const zoom = (k: number, at?: { x: number; y: number }) => setView(prev => {
+    const v = prev ?? latestFit.current
     const c = at ?? { x: v.x + v.w / 2, y: v.y + v.h / 2 }
     return { x: c.x - (c.x - v.x) * k, y: c.y - (c.y - v.y) * k, w: v.w * k, h: v.h * k }
   })
@@ -91,6 +96,7 @@ export function PathView({ moves, fitKey, line, flagged, onPick }: {
           const k = unitsPerPx()
           setView({ ...d.v, x: d.v.x - dx * k, y: d.v.y - dy * k })
         }}
+        onPointerCancel={() => { drag.current = null }}
         onPointerUp={e => {
           const d = drag.current
           drag.current = null
@@ -114,7 +120,7 @@ export function PathView({ moves, fitKey, line, flagged, onPick }: {
       <div className="bp-zoom">
         <button className="btn quiet" type="button" onClick={() => zoom(1 / 1.5)}>Zoom in</button>
         <button className="btn quiet" type="button" onClick={() => zoom(1.5)}>Zoom out</button>
-        <button className="btn quiet" type="button" onClick={() => setView(fit)}>Fit</button>
+        <button className="btn quiet" type="button" onClick={() => setView(null)}>Fit</button>
       </div>
     </div>
   )

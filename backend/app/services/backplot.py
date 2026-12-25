@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 
 MAX_POINTS = 400_000  # a path longer than this is a runaway loop, not a part
 STEP_MM = 0.5  # G96 cuts are timed in pieces this long, each at the speed of its own diameter
+MAX_PIECES = 2000  # and in no more than this many: a mistyped length must not hang the backplot
+MAX_PASSES = 2000  # a cycle that asks for more passes than this has a wrong depth or step
 
 
 @dataclass
@@ -90,7 +92,8 @@ AXIS = set("XZUWIKRC")  # lengths: these follow the decimal-point setting and in
 def read_program(text: str) -> tuple[list[Block], list[Problem]]:
     blocks: list[Block] = []
     problems: list[Problem] = []
-    for i, raw in enumerate(text.splitlines(), 1):
+    # a byte-order mark from a Windows editor is not part of the program
+    for i, raw in enumerate(text.removeprefix("\ufeff").splitlines(), 1):
         s = re.sub(r"\([^)]*\)?", "", raw.upper())  # comments, also one left open at the line end
         s = s.split(";")[0].replace(" ", "").replace("\t", "")
         s = s.removeprefix("/")  # block delete: drawn as if the switch is off
@@ -160,6 +163,7 @@ class State:
     tool: int = 0
     inch: bool = False
     cycle: dict = field(default_factory=dict)  # first-block values of G71/G72/G74/G75/G76
+    box: tuple[float, float] | None = None  # G90/G92/G94's last X, Z: kept for the passes after it
 
 
 class Stop(Exception):
@@ -176,7 +180,12 @@ class Simulator:
         self.points = 0
         self.other_s = 0.0
         self.tool_s: dict[int, dict] = {}
-        self.by_n = {b.n: i for i, b in enumerate(blocks) if b.n is not None}
+        self.by_n: dict[int, list[int]] = {}  # programs often reuse N10, N20 for each tool
+        for i, b in enumerate(blocks):
+            if b.n is not None:
+                self.by_n.setdefault(b.n, []).append(i)
+        self.shapes: dict[tuple[int, int], tuple[int, int]] = {}  # P, Q -> the shape last roughed
+        self.finishing = False  # inside G70, which runs the shape's own lines
         self.said: set[tuple[int, str]] = set()
 
     # ---- problems ----
@@ -192,10 +201,26 @@ class Simulator:
             return None
         v = b.words[letter]
         if letter in AXIS and letter in b.whole and not self.m.calculator_input:
-            v *= 0.001
+            v *= 0.0001 if self.st.inch else 0.001
         if self.st.inch and letter in AXIS:
             v *= 25.4
         return v
+
+    def small(self, v: float) -> float:
+        """A count of the control's smallest step (0.001 mm, or 0.0001 inch) in mm."""
+        return v * (0.00254 if self.st.inch else 0.001)
+
+    def whole_pq(self, b: Block) -> bool:
+        """P and Q of G74, G75 and G76 count smallest steps; a Fanuc refuses a decimal point there."""
+        bad = [k for k in "PQ" if k in b.words and k not in b.whole]
+        if bad:
+            self.say(
+                b.line,
+                "error",
+                f"{' and '.join(bad)} must have no decimal point here (they count thousandths of "
+                "a mm, or ten-thousandths of an inch); the cycle was skipped",
+            )
+        return not bad
 
     def target(self, b: Block) -> tuple[float, float]:
         x, z = self.st.x, self.st.z
@@ -240,7 +265,10 @@ class Simulator:
             if not st.on:
                 self.say(line, "error", "cuts with the spindle stopped (no M3 or M4 before it)")
                 return 0.0
-            pieces = max(1, math.ceil(length / STEP_MM)) if st.css else 1
+            # under G96 the speed changes only with the diameter: a straight diameter is one piece
+            pieces = 1
+            if st.css and x0 != x1:
+                pieces = min(MAX_PIECES, math.ceil(length / STEP_MM))
             for k in range(pieces):
                 mid = x0 + (x1 - x0) * (k + 0.5) / pieces
                 n = self.rpm(mid, line)
@@ -355,6 +383,7 @@ class Simulator:
         if abs(sweep) < 1e-9:
             sweep = -math.tau if cw else math.tau  # a full circle
         n = max(2, math.ceil(abs(sweep) / math.radians(3)), math.ceil(abs(sweep) * rad / STEP_MM))
+        n = min(n, MAX_PIECES)
         pts = [
             (
                 2 * (c[1] + rad * math.sin(a0 + sweep * j / n)),
@@ -387,6 +416,10 @@ class Simulator:
             if g in (20, 21):
                 st.inch = g == 20
             elif g in (96, 97):
+                if g == 97 and st.css and "S" not in b.words:
+                    # the spindle holds the speed it had, not the G96 surface speed read as rpm
+                    held = 1000 * st.s / (math.pi * max(abs(st.x), 0.01))
+                    st.s = min(held, st.cap or math.inf, self.m.max_rpm)
                 st.css = g == 96
             elif g in (98, 99):
                 st.per_rev = g == 99
@@ -401,12 +434,24 @@ class Simulator:
         if 50 in gs:
             if "S" in b.words:
                 st.cap = b.words["S"]
+                if st.cap > self.m.max_rpm:
+                    self.say(
+                        b.line,
+                        "warning",
+                        f"limits the spindle to {st.cap:,.0f} rpm, but {self.m.id} tops out at "
+                        f"{self.m.max_rpm:,.0f} rpm",
+                    )
             if any(k in b.words for k in "XZUW"):
                 st.x, st.z = self.target(b)
+            # older programs put the tool and spindle start on the same line
+            if "T" in b.words:
+                self.tool(b)
+            if 3 in b.m or 4 in b.m:
+                st.on = True
             return None
         if "F" in b.words:
             st.feed = b.words["F"] * (25.4 if st.inch else 1)
-        if "S" in b.words and not set(gs) & {71, 72, 74, 75, 76}:
+        if "S" in b.words:
             st.s = b.words["S"] * (0.3048 if st.inch and st.css else 1)
         ms = b.m
         if "T" in b.words:
@@ -439,6 +484,8 @@ class Simulator:
                 return self.cycle(g, b)
         for g in gs:
             if g in MOTION:
+                if g != st.motion:
+                    st.box = None
                 st.motion = g
         if any(k in b.words for k in "XZUW"):
             self.motion(b)
@@ -458,9 +505,30 @@ class Simulator:
                 self.other_s += self.m.tool_change_s
             self.st.tool = number
 
+    def corner(self, b: Block):
+        """Words on a G1 that bend the path in ways the backplot does not draw: said, not ignored."""
+        if "A" in b.words:
+            self.say(
+                b.line,
+                "error",
+                "gives a line by its angle (A), which the backplot does not work out; "
+                "its end point is wrong",
+            )
+        if "R" in b.words or "C" in b.words:
+            what = "corner radius (R)" if "R" in b.words else "chamfer or C-axis turn (C)"
+            self.say(b.line, "warning", f"the {what} on this G1 is not drawn or timed")
+
     def motion(self, b: Block):
         st, g = self.st, self.st.motion
         x, z = self.target(b)
+        if g == 1:
+            self.corner(b)
+        if g in (90, 92, 94):
+            # each later line gives only what changes ("X18.7"); the other word is still in force
+            if st.box:
+                x = x if "X" in b.words or "U" in b.words else st.box[0]
+                z = z if "Z" in b.words or "W" in b.words else st.box[1]
+            st.box = (x, z)
         if g == 0:
             self.line_to("rapid", b.line, x, z)
         elif g == 1:
@@ -492,7 +560,8 @@ class Simulator:
         if p is None or q is None:
             self.say(b.line, "error", "needs P and Q: the first and last line of the shape")
             return None
-        missing = [f"N{int(v)}" for v in (p, q) if int(v) not in self.by_n]
+        p, q = int(p), int(q)
+        missing = [f"N{v}" for v in (p, q) if v not in self.by_n]
         if missing:
             self.say(
                 b.line,
@@ -501,10 +570,11 @@ class Simulator:
                 "the cycle was skipped",
             )
             return None
-        lo, hi = self.by_n[int(p)], self.by_n[int(q)]
-        if hi < lo:
+        found = self.find_shape(b, p, q)
+        if found is None:
             self.say(b.line, "error", "its Q line comes before its P line; the cycle was skipped")
             return None
+        lo, hi = found
         saved = (self.st.x, self.st.z, self.st.motion, self.st.feed)
         pts = [(self.st.x, self.st.z)]
         first_rapid = True
@@ -516,6 +586,8 @@ class Simulator:
                 first_rapid = self.st.motion == 0
             if not any(w in cb.words for w in "XZUW"):
                 continue
+            if self.st.motion == 1:
+                self.corner(cb)
             x, z = self.target(cb)
             if self.st.motion in (2, 3):
                 arc = self.arc(cb, self.st.motion == 2, (self.st.x, self.st.z), (x, z))
@@ -524,10 +596,38 @@ class Simulator:
                 pts.append((x, z))
             self.st.x, self.st.z = x, z
         self.st.x, self.st.z, self.st.motion, self.st.feed = saved
+        if len(pts) < 2:
+            self.say(
+                b.line, "error", f"finds no moves between N{p} and N{q}; the cycle was skipped"
+            )
+            return None
         return pts, lo, hi, first_rapid
+
+    def find_shape(self, b: Block, p: int, q: int) -> tuple[int, int] | None:
+        """The blocks P and Q name. When a number is used more than once: the shape just roughed
+        for G70, else the next one after the cycle, else the nearest before it."""
+        if 70 in b.g and (p, q) in self.shapes:
+            return self.shapes[p, q]
+        starts = self.by_n[p]
+        lo = next((i for i in starts if i > self.pc), starts[-1])
+        hi = next((i for i in self.by_n[q] if i >= lo), None)
+        if hi is None:
+            return None
+        self.shapes[p, q] = (lo, hi)
+        if lo != self.pc + 1 and len(starts) > 1:
+            self.say(
+                b.line,
+                "warning",
+                f"N{p} is in the program {len(starts)} times; the one on line "
+                f"{self.blocks[lo].line} was used",
+            )
+        return lo, hi
 
     def cycle(self, g: int, b: Block) -> int | None:
         st = self.st
+        if self.finishing:
+            self.say(b.line, "error", f"G{g} inside the shape of a G70; it was skipped")
+            return None
         first = not ("P" in b.words and "Q" in b.words) if g in (71, 72) else None
         if g in (71, 72) and first:
             # G71 U(depth) R(retract): the second block, with P and Q, runs it
@@ -548,9 +648,12 @@ class Simulator:
             return
         _, lo, hi, _ = traced
         x0, z0 = self.st.x, self.st.z
-        self.run(lo, hi + 1)
+        self.finishing = True
+        try:
+            self.run(lo, hi + 1)
+        finally:
+            self.finishing = False
         self.line_to("rapid", b.line, x0, z0)
-        return
 
     def rough(self, g: int, b: Block) -> int | None:
         """G71 (along Z, stepping in X) and G72 (across X, stepping in Z), type I: one-way shapes."""
@@ -558,7 +661,8 @@ class Simulator:
         traced = self.contour(b)
         depth, retract = st.cycle.get(g, (None, 0.5))
         if "D" in b.words:  # the older one-block form: D in thousandths unless written with a point
-            depth = b.words["D"] * (0.001 if "D" in b.whole else 1)
+            d = b.words["D"]
+            depth = self.small(d) if "D" in b.whole else d * (25.4 if st.inch else 1)
         if traced is None:
             return None
         pts, lo, hi, rapid_in = traced
@@ -571,8 +675,6 @@ class Simulator:
             return self.after(lo, hi)
         if "F" in b.words:
             st.feed = b.words["F"] * (25.4 if st.inch else 1)
-        if "S" in b.words:
-            st.s = b.words["S"]
         du, dw = self.val(b, "U") or 0.0, self.val(b, "W") or 0.0
         x0, z0 = st.x, st.z
 
@@ -629,17 +731,24 @@ class Simulator:
         if not any(k in b.words for k in "XZUW"):
             st.cycle[g] = self.val(b, "R") or 0.5
             return None
+        if not self.whole_pq(b):
+            return None
         retract = st.cycle.get(g, 0.5)
         if "F" in b.words:
             st.feed = b.words["F"] * (25.4 if st.inch else 1)
         x0, z0 = st.x, st.z
         x1, z1 = self.target(b)
-        # P (X, a radius) and Q (Z) are thousandths of a mm, written with no decimal point
-        p, q = b.words.get("P", 0) / 1000, b.words.get("Q", 0) / 1000
+        # P (X, a radius) and Q (Z) count the control's smallest step
+        p, q = self.small(b.words.get("P", 0)), self.small(b.words.get("Q", 0))
         if g == 75:
             axis, peck, across, first, last, bottom, back = 0, 2 * p, q, z0, z1, x1, 2 * retract
         else:
             axis, peck, across, first, last, bottom, back = 1, q, 2 * p, x0, x1, z1, retract
+        if across > 0 and abs(last - first) / across > MAX_PASSES:
+            self.say(
+                b.line, "error", f"G{g} steps over by only {across:g} mm; the cycle was skipped"
+            )
+            return None
         spots = [first]
         if last != first:
             d = 1 if last > first else -1
@@ -673,14 +782,20 @@ class Simulator:
     def g76(self, b: Block) -> int | None:
         """G76 threading: passes of equal chip area, deeper each time, then the finishing passes."""
         st = self.st
+        if not self.whole_pq(b):
+            return None
         if not any(k in b.words for k in "XZUW"):
             p = int(b.words.get("P", 10000))  # mm rr aa: finishing passes, chamfer, angle
-            st.cycle[76] = (max(1, p // 10000), b.words.get("Q", 0) / 1000, self.val(b, "R") or 0.0)
+            st.cycle[76] = (
+                max(1, p // 10000),
+                self.small(b.words.get("Q", 0)),
+                self.val(b, "R") or 0.0,
+            )
             return None
         passes_fin, min_cut, _allow = st.cycle.get(76, (1, 0.0, 0.0))
         if "F" in b.words:
             st.feed = b.words["F"] * (25.4 if st.inch else 1)
-        height, first = b.words.get("P", 0) / 1000, b.words.get("Q", 0) / 1000
+        height, first = self.small(b.words.get("P", 0)), self.small(b.words.get("Q", 0))
         x0, z0 = st.x, st.z
         x1, z1 = self.target(b)
         if height <= 0 or first <= 0:
@@ -698,6 +813,13 @@ class Simulator:
                 break
             depths.append(d)
             n += 1
+            if n > MAX_PASSES:
+                self.say(
+                    b.line,
+                    "error",
+                    f"G76's first depth (Q) of {first:g} mm asks for thousands of passes; skipped",
+                )
+                return None
         depths += [height] * (1 + passes_fin)
         for d in depths:
             x = x1 + out * 2 * (height - d)

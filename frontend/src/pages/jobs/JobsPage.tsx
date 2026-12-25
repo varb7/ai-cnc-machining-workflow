@@ -2,17 +2,37 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { api, send } from '../../api'
 import { Plate } from '../../components/Plate'
 import { Section } from '../../components/Section'
-import type { Job, Machine } from '../../types'
+import { mayLeave } from '../../panel'
+import type { Job, Machine, PlannedJob, Schedule } from '../../types'
+import { useFresh } from '../../useFresh'
+import { margin } from '../schedule/time'
 import { JobForm } from './JobForm'
 import { NEW_JOB, OP_STATUS, takeDraft, daysBetween, fmtDate, fmtHours, isLate, jobHours, moveJob, opNo, today } from './data'
 
-type View = 'open' | 'late' | 'closed'
+type View = 'open' | 'late' | 'risk' | 'closed'
 const byRank = (a: Job, b: Job) => Number(a.closed) - Number(b.closed) || a.rank - b.rank
+
+/** The job's place in the plan: when it finishes, and in words when that is a problem. */
+function Planned({ p }: { p?: PlannedJob }) {
+  if (!p) return <>—</>
+  if (p.status === 'blocked') return <span className="label late" title={p.problem}>Blocked</span>
+  if (!p.finish) return <span className="label">All done</span>
+  return (
+    <>
+      <span className="nw">{fmtDate(p.finish.slice(0, 10))}</span>
+      {p.status === 'late' && <> <span className="label late">{margin(p)}</span></>}
+      {p.status === 'at_risk' && <> <span className="label st-at_risk">At risk</span></>}
+    </>
+  )
+}
 
 export function JobsPage() {
   const [jobs, setJobs] = useState<Job[]>([])
   const [machines, setMachines] = useState<Machine[]>([])
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
+  // the schedule's verdict on each open job; null when there is no plan (no calendar yet)
+  const [plan, setPlan] = useState<Map<number, PlannedJob> | null>(null)
+  const planAsk = useRef(0)
   // "#jobs/12" (the Schedule's "Edit in Jobs") opens job 12
   const [open, setOpen] = useState<number | 'new' | null>(() => {
     // "#jobs/12" opens job 12, "#jobs/new" the new-job form
@@ -31,8 +51,18 @@ export function JobsPage() {
   const latest = useRef(jobs)
   useEffect(() => { latest.current = jobs })
 
+  // worked out again after every change here, so a new order or a new place in the list shows its date at once
+  const loadPlan = () => {
+    const ask = ++planAsk.current
+    api<Schedule>('/schedule').then(
+      s => { if (ask === planAsk.current) setPlan(new Map(s.jobs.map(p => [p.job_id, p]))) },
+      () => { if (ask === planAsk.current) setPlan(null) },
+    )
+  }
+  useFresh(loadPlan, 5 * 60_000)
+
   const load = () => Promise.all([api<Job[]>('/jobs'), api<Machine[]>('/machines')]).then(([j, m]) => {
-    setJobs(j); setMachines(m); setState('ready')
+    setJobs(j); setMachines(m); setState('ready'); loadPlan()
   }, (e: Error) => setState(e.message))
   useEffect(() => { load() }, [])
 
@@ -40,7 +70,7 @@ export function JobsPage() {
   const saveOrder = (list: Job[]) => {
     setOrderError('')
     send('/jobs/order', 'PUT', list.filter(j => !j.closed).map(j => j.id))
-      .catch((e: Error) => { setOrderError(`The new order was not saved: ${e.message}`); load() })
+      .then(loadPlan, (e: Error) => { setOrderError(`The new order was not saved: ${e.message}`); load() })
   }
 
   // dragging: the window follows the pointer (a row React moves would lose a captured pointer),
@@ -79,12 +109,20 @@ export function JobsPage() {
   }
 
   const openJobs = jobs.filter(j => !j.closed)
-  const late = openJobs.filter(isLate)
+  const status = (j: Job) => plan?.get(j.id)?.status
+  const late = openJobs.filter(j => isLate(j) || status(j) === 'late')
+  const risk = openJobs.filter(j => status(j) === 'at_risk' || status(j) === 'blocked')
   const closed = jobs.filter(j => j.closed)
-  const shown = view === 'open' ? openJobs : view === 'late' ? late : closed
+  const shown = view === 'open' ? openJobs : view === 'late' ? late : view === 'risk' ? risk : closed
   const samples = jobs.filter(j => j.sample).length
   const job = open === 'new' ? draft?.job ?? NEW_JOB() : jobs.find(j => j.id === open)
   const customers = [...new Set(jobs.map(j => j.customer))].sort()
+  // another row or a new job replaces the form: ask first if it has unsaved edits
+  const show = (id: number | 'new') => {
+    if (id === open || !mayLeave()) return
+    if (id === 'new') setDraft(null)
+    setOpen(id)
+  }
   const close = () => {
     if (typeof open === 'number') {
       requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-row="j:${open}"]`)?.focus())
@@ -108,7 +146,7 @@ export function JobsPage() {
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`[data-grip="${id}"]`)?.focus())
   }
 
-  const VIEWS: [View, string, number][] = [['open', 'Open', openJobs.length], ['late', 'Late', late.length], ['closed', 'Closed', closed.length]]
+  const VIEWS: [View, string, number][] = [['open', 'Open', openJobs.length], ['late', 'Late', late.length], ['risk', 'At risk', risk.length], ['closed', 'Closed', closed.length]]
   const tools = (
     <div className="tools">
       <div className="seg" role="group" aria-label="Show">
@@ -121,7 +159,8 @@ export function JobsPage() {
       </div>
       <p className="hint">
         {view === 'open' ? 'Top of the list runs first. Drag a job by its grip to change the order.'
-          : view === 'late' ? 'Open jobs past their due date, numbered by priority. Reorder them under Open.'
+          : view === 'late' ? 'Past due, or planned to finish after the due date. Reorder them under Open.'
+            : view === 'risk' ? 'Less than one working day to spare, or blocked by a machine or a wrong figure.'
             : 'Jobs that have shipped. Reopen one from its panel.'}
       </p>
       <p className="key" aria-hidden="true">
@@ -150,19 +189,20 @@ export function JobsPage() {
       )}
 
       <Section id="jobs" title="Jobs" count={<>{openJobs.length} open · {fmtHours(openJobs.reduce((s, j) => s + jobHours(j), 0))} <span className="si">h</span> of machine time</>}
-        onAdd={() => { setDraft(null); setOpen('new') }} addLabel="Add job" open={open !== null} tools={tools}
+        onAdd={() => show('new')} addLabel="Add job" open={open !== null} tools={tools}
         panel={job && (
           <JobForm key={open} record={job} isNew={open === 'new'} machines={machines} customers={customers} onCancel={close}
             note={open === 'new' ? draft?.note : undefined}
-            onSaved={j => { setJobs([...jobs.filter(r => r.id !== j.id), j].sort(byRank)); setOpen(j.id) }}
-            onDeleted={() => { setJobs(jobs.filter(r => r.id !== open)); setOpen(null) }} />
+            onSaved={j => { setJobs(js => [...js.filter(r => r.id !== j.id), j].sort(byRank)); setOpen(j.id); loadPlan() }}
+            onDeleted={() => { setJobs(js => js.filter(r => r.id !== open)); setOpen(null); loadPlan() }} />
         )}>
         {orderError && <p className="form-error" role="alert">{orderError}</p>}
         <p className="sr" aria-live="polite">{said}</p>
         {shown.length === 0 ? (
           <p className="notice">
             {view === 'open' ? 'No open jobs. Add the first order with Add job.'
-              : view === 'late' ? 'Nothing is late: every open job is due today or later.'
+              : view === 'late' ? 'Nothing is late: every open job is planned to finish by its due date.'
+                : view === 'risk' ? 'Nothing is at risk: every job on time has a working day or more to spare.'
                 : 'No closed jobs yet. Close a job from its panel once it has shipped.'}
           </p>
         ) : (
@@ -170,15 +210,17 @@ export function JobsPage() {
             <thead>
               <tr>
                 {view !== 'closed' && <th className="num">Order</th>}<th>Job</th><th>Customer</th><th className="col-part">Part</th>
-                <th className="num">Qty</th><th>Due</th><th>Route</th><th className="num col-time">Machine time</th>
+                <th className="num col-qty">Qty</th><th>Due</th>
+                {view !== 'closed' && plan && <th>Planned finish</th>}<th>Route</th><th className="num col-time">Machine time</th>
               </tr>
             </thead>
             <tbody>
               {shown.map(j => {
                 const at = openJobs.indexOf(j)
-                const overdue = isLate(j) ? daysBetween(j.due_date, today()) : 0
+                // the planned finish says how late it will be; without one, how late it is today
+                const overdue = isLate(j) && !plan?.get(j.id)?.finish ? daysBetween(j.due_date, today()) : 0
                 return (
-                  <tr key={j.id} data-job={j.id} onClick={() => setOpen(j.id)}
+                  <tr key={j.id} data-job={j.id} onClick={() => show(j.id)}
                     className={`${open === j.id ? 'selected' : ''}${dragId === j.id ? ' lifted' : ''}`}>
                     {view !== 'closed' && <td className="num order">
                       {view === 'open' ? (
@@ -198,11 +240,12 @@ export function JobsPage() {
                     </th>
                     <td>{j.customer}</td>
                     <td className="col-part">{j.part}{j.revision && <small> rev {j.revision}</small>}</td>
-                    <td className="num">{j.quantity.toLocaleString('en')}</td>
+                    <td className="num col-qty">{j.quantity.toLocaleString('en')}</td>
                     <td>
                       <span className="nw">{fmtDate(j.due_date)}</span>
                       {overdue > 0 && <> <span className="label late">{overdue === 1 ? '1 day late' : `${overdue} days late`}</span></>}
                     </td>
+                    {view !== 'closed' && plan && <td><Planned p={plan.get(j.id)} /></td>}
                     <td>
                       <span className="route">
                         {j.operations.map((o, i) => (

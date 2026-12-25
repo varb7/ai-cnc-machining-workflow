@@ -73,10 +73,15 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error('Cannot reach the backend. Is it running?')
   }
   if (res.status === 204) return undefined as T
-  const body = await res.json().catch(() => null)
+  const text = await res.text().catch(() => '')
+  let body
+  try { body = JSON.parse(text) } catch { body = null }
   if (!res.ok) {
-    // the Vite proxy answers 5xx with no JSON when the backend is down
-    throw body ? readable(body.detail) : new ApiError(`Cannot reach the backend (${res.status})`)
+    if (body) throw readable(body.detail)
+    // the Vite proxy answers 5xx with nothing when the backend is down; a fault inside the backend says something
+    throw new ApiError(text.trim()
+      ? `The backend hit a fault (${res.status}). Its terminal window says what went wrong`
+      : `Cannot reach the backend (${res.status})`)
   }
   return body as T
 }
