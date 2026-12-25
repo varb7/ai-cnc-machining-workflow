@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { api, send } from '../../api'
 import { Plate } from '../../components/Plate'
 import { Section } from '../../components/Section'
-import { TYPE_NAME, type Calendar, type Machine, type Operator, type Template, type TemplateKind } from '../../types'
+import { TYPE_NAME, type Calendar, type Machine, type Operator, type Template, type TemplateKind, type Tool } from '../../types'
 import { CalendarStrip } from './CalendarStrip'
-import { NEW_MACHINE, NEW_OPERATOR, OPTION_NAME, shiftTimes } from './data'
-import { MachineForm, OperatorForm } from './forms'
+import { NEW_MACHINE, NEW_OPERATOR, NEW_TOOL, OPTION_NAME, TOOL_KIND, shiftTimes } from './data'
+import { MachineForm, OperatorForm, ToolForm } from './forms'
 import { TemplateForm } from './TemplateForm'
 
 // which record the side panel shows: an existing id, 'new', or nothing
@@ -18,6 +18,8 @@ export function ShopPage() {
   const [state, setState] = useState<'loading' | 'ready' | string>('loading')
   const [openM, setOpenM] = useState<Open<string>>(null)
   const [openO, setOpenO] = useState<Open<number>>(null)
+  const [tools, setTools] = useState<Tool[]>([])
+  const [openTool, setOpenTool] = useState<Open<string>>(null)
   const [sample, setSample] = useState(false)
   const [templates, setTemplates] = useState<Template[]>([])
   const [openT, setOpenT] = useState<TemplateKind | null>(null)
@@ -29,8 +31,9 @@ export function ShopPage() {
       api<Calendar>('/calendar').catch(() => null), // not set yet is a normal state
       api<{ sample: boolean }>('/sample').catch(() => ({ sample: false })),
       api<Template[]>('/templates'),
-    ]).then(([m, o, c, s, t]) => {
-      setMachines(m); setOperators(o); setCalendar(c); setSample(s.sample); setTemplates(t); setState('ready')
+      api<Tool[]>('/tools'),
+    ]).then(([m, o, c, s, t, tl]) => {
+      setMachines(m); setOperators(o); setCalendar(c); setSample(s.sample); setTemplates(t); setTools(tl); setState('ready')
     }, (e: Error) => setState(e.message))
   }, [])
 
@@ -57,6 +60,8 @@ export function ShopPage() {
     document.querySelector<HTMLButtonElement>(`[data-row="${CSS.escape(key)}"]`)?.focus())
   const closeM = () => { if (openM && openM !== 'new') refocus(`m:${openM}`); setOpenM(null) }
   const closeO = () => { if (openO && openO !== 'new') refocus(`o:${openO}`); setOpenO(null) }
+  const tool = openTool === 'new' ? NEW_TOOL : tools.find(t => t.id === openTool)
+  const closeTool = () => { if (openTool && openTool !== 'new') refocus(`tool:${openTool}`); setOpenTool(null) }
   const template = templates.find(t => t.kind === openT)
   const closeT = () => { if (openT) refocus(`t:${openT}`); setOpenT(null) }
 
@@ -65,7 +70,7 @@ export function ShopPage() {
       {sample && (
         <div className="sample" role="note">
           <span className="label">Made-up sample shop</span>
-          <p>These machines, operators and shifts are invented so you can try ShopPlan. Change them to your own shop, then mark it as real.</p>
+          <p>These machines, operators, tools and shifts are invented so you can try ShopPlan. Change them to your own shop, then mark it as real.</p>
           <button className="btn" onClick={() => send('/sample', 'DELETE').then(() => setSample(false))}>This is my real shop</button>
         </div>
       )}
@@ -125,6 +130,38 @@ export function ShopPage() {
                   name={o.name} cells={[
                     <>Shift {o.shift}{calendar && o.shift <= calendar.shifts_per_day && <small> {shiftTimes(calendar, o.shift)}</small>}</>,
                     o.setup_types.map(t => TYPE_NAME[t]).join(', ') || '—',
+                  ]} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Section>
+
+      <Section id="tools" title="Tools" count={count(tools, 'tool')}
+        onAdd={() => setOpenTool('new')} addLabel="Add tool" open={openTool !== null}
+        panel={tool && (
+          <ToolForm key={openTool} record={tool} isNew={openTool === 'new'} onCancel={closeTool}
+            onSaved={t => { setTools(upsert(tools, t, r => r.id).sort((a, b) => a.id.localeCompare(b.id))); setOpenTool(t.id) }}
+            onDeleted={() => { setTools(tools.filter(r => r.id !== openTool)); setOpenTool(null) }} />
+        )}>
+        {tools.length === 0 ? (
+          <p className="notice">No tools yet. Add the holders, drills and cutters the shop has in stock.</p>
+        ) : (
+          <table className="records tools-list">
+            <thead>
+              <tr>
+                <th>Code</th><th>Description</th><th>Does</th><th>Insert</th><th className="num">Size</th>
+                <th>Used on</th><th className="num">In stock</th><th>Location</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tools.map(t => (
+                <Row key={t.id} rowKey={`tool:${t.id}`} selected={openTool === t.id} active={t.active} onOpen={() => setOpenTool(t.id)}
+                  name={t.id} cells={[
+                    t.description, TOOL_KIND[t.kind], t.insert || '—',
+                    t.size_mm === null ? '—' : <>{t.size_mm} <small>mm</small></>,
+                    t.used_on.map(u => TYPE_NAME[u]).join(', '),
+                    t.quantity || <span className="label late">None</span>, t.location || '—',
                   ]} />
               ))}
             </tbody>

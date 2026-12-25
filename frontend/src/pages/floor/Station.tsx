@@ -43,7 +43,7 @@ type Props = { m: FloorMachine; operators: Operator[]; clock: () => number; onCh
 export function Station({ m, operators, clock, onChanged }: Props) {
   const [opId, setOpId] = useState<number | null>(null)
   const [who, setWho] = useState<number | ''>(m.operator_id ?? '')
-  const [stopping, setStopping] = useState(false)
+  const [asking, setAsking] = useState<'stop' | 'count' | null>(null) // the form that is open
   const [good, setGood] = useState(NaN)
   const [scrap, setScrap] = useState(0)
   const [note, setNote] = useState('')
@@ -57,20 +57,24 @@ export function Station({ m, operators, clock, onChanged }: Props) {
   // set up already (or nothing to set up): running is the likely next key
   const runNext = op && (op.actual_setup_min !== null || op.good > 0 || op.setup_min === 0)
   const id = `st-${m.id}`
+  const at = (t: string) => (dateOf(t) === today() ? fmtTime(t) : fmtWhen(t))
+  const since = m.since ?? cur?.start ?? ''
+  const counted = cur !== null && since !== cur.start // parts were counted on the way
 
   const act = (p: Promise<unknown>) => {
     setBusy(true)
     setError('')
-    p.then(() => { setStopping(false); onChanged() }, (e: Error) => setError(e.message)).finally(() => setBusy(false))
+    p.then(() => { setAsking(null); onChanged() }, (e: Error) => setError(e.message)).finally(() => setBusy(false))
   }
   const start = (kind: LogKind) => {
     if (who === '') return setError('Choose who is working first.')
     act(send('/timelogs', 'POST', { operation_id: op.operation_id, operator_id: who, kind }))
   }
-  const openStop = () => { setGood(NaN); setScrap(0); setNote(''); setError(''); setStopping(true) }
-  const stop = (e: FormEvent) => {
+  const ask = (what: 'stop' | 'count') => { setGood(NaN); setScrap(0); setNote(''); setError(''); setAsking(what) }
+  const report = (e: FormEvent) => {
     e.preventDefault()
-    act(send(`/timelogs/${cur!.id}/stop`, 'POST', { good: Number.isNaN(good) ? 0 : good, scrap, note }))
+    if (asking === 'count' && !(good + scrap > 0)) return setError('Enter the parts made since the last count.')
+    act(send(`/timelogs/${cur!.id}/${asking}`, 'POST', { good: Number.isNaN(good) ? 0 : good, scrap, note }))
   }
 
   return (
@@ -88,7 +92,7 @@ export function Station({ m, operators, clock, onChanged }: Props) {
               <strong>{cur.job_no} {opNo(cur.seq)}</strong>{cur.op_name && <OpName name={cur.op_name} />}
             </p>
             <p className="st-meta">
-              Since {dateOf(cur.start) === today() ? fmtTime(cur.start) : fmtWhen(cur.start)} · <Dur min={(clock() - ms(cur.start)) / 60_000} /> · {cur.operator}
+              Since {at(since)} · <Dur min={(clock() - ms(since)) / 60_000} /> · {cur.operator}{counted && <> · counted {at(cur.start)}</>}
             </p>
             {curOp && <Counts o={curOp} />}
           </>
@@ -109,10 +113,13 @@ export function Station({ m, operators, clock, onChanged }: Props) {
 
       <div className="st-act">
         {cur ? (
-          !stopping && (
-            <button className="btn primary big" type="button" onClick={openStop} disabled={busy}>
-              Stop {cur.kind === 'setup' ? 'setup' : 'run'}
-            </button>
+          !asking && (
+            <>
+              {cur.kind === 'run' && <button className="btn big" type="button" onClick={() => ask('count')} disabled={busy}>Log count</button>}
+              <button className="btn primary big" type="button" onClick={() => ask('stop')} disabled={busy}>
+                Stop {cur.kind === 'setup' ? 'setup' : 'run'}
+              </button>
+            </>
           )
         ) : op && (
           <>
@@ -153,8 +160,13 @@ export function Station({ m, operators, clock, onChanged }: Props) {
         )}
       </div>
 
-      {stopping && cur && (
-        <form className="stop" onSubmit={stop} aria-label={`Stop ${cur.kind} on ${m.id}`}>
+      {asking && cur && (
+        <form className="stop" onSubmit={report} aria-label={asking === 'count' ? `Count parts on ${m.id}` : `Stop ${cur.kind} on ${m.id}`}>
+          {(asking === 'count' || counted) && (
+            <p className="hint count">
+              Only the parts made since {at(cur.start)}{counted && ', the last count'}.{asking === 'count' && ' The run carries on.'}
+            </p>
+          )}
           <label className="field">
             <span className="label">Good parts</span>
             <span className="ctl big"><NumberInput value={good} onChange={setGood} min={0} step="1" required={cur.kind === 'run'} autoFocus /></span>
@@ -174,8 +186,8 @@ export function Station({ m, operators, clock, onChanged }: Props) {
             </p>
           )}
           <span className="stop-keys">
-            <button className="btn primary big" type="submit" disabled={busy}>{busy ? 'Saving…' : `Stop ${cur.kind}`}</button>
-            <button className="btn big" type="button" onClick={() => setStopping(false)} disabled={busy}>Cancel</button>
+            <button className="btn primary big" type="submit" disabled={busy}>{busy ? 'Saving…' : asking === 'count' ? 'Save count' : `Stop ${cur.kind}`}</button>
+            <button className="btn big" type="button" onClick={() => { setAsking(null); setError('') }} disabled={busy}>Cancel</button>
           </span>
         </form>
       )}

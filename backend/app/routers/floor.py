@@ -97,6 +97,20 @@ def _check_free(
         )
 
 
+def _since(log: models.TimeLog) -> datetime:
+    """When an unbroken run began: back through the entries that Log count closed."""
+    ended = {
+        lg.end: lg.start
+        for lg in log.operation.logs
+        if lg.end
+        and (lg.kind, lg.machine_id, lg.operator_id) == ("run", log.machine_id, log.operator_id)
+    }
+    start = log.start
+    while log.kind == "run" and start in ended:
+        start = ended[start]
+    return start
+
+
 # ---- the board ----
 @router.get("/floor", response_model=schemas.Floor)
 def floor(db: DB):
@@ -155,6 +169,7 @@ def floor(db: DB):
                 type=m.type,
                 operator_id=last.operator_id if last else None,
                 current=_out(current) if current else None,
+                since=_since(current) if current else None,
                 ops=ops,
             )
         )
@@ -219,6 +234,26 @@ def stop_log(log_id: int, body: schemas.TimeLogStop, db: DB):
     log.end = max(now(), log.start + timedelta(seconds=1))
     log.good, log.scrap, log.note = body.good, body.scrap, body.note
     return _out(_save(db, log))
+
+
+@router.post("/timelogs/{log_id}/count", response_model=schemas.TimeLog, status_code=201)
+def count_log(log_id: int, body: schemas.TimeLogCount, db: DB):
+    """Count the parts so far without stopping: this entry ends here and a new one carries on."""
+    log = _get(db, models.TimeLog, log_id, "Entry")
+    if log.end is not None:
+        raise HTTPException(409, "This entry has already stopped or been counted")
+    if log.kind != "run":
+        raise HTTPException(409, "Parts are counted on a run, not on a setup")
+    log.end = max(now(), log.start + timedelta(seconds=1))
+    log.good, log.scrap, log.note = body.good, body.scrap, body.note
+    carry_on = models.TimeLog(
+        operation=log.operation,
+        machine_id=log.machine_id,
+        operator_id=log.operator_id,
+        kind="run",
+        start=log.end,
+    )
+    return _out(_save(db, carry_on))  # one commit: never stopped without carrying on
 
 
 @router.put("/timelogs/{log_id}", response_model=schemas.TimeLog)

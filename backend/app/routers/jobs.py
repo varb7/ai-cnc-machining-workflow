@@ -1,8 +1,11 @@
+from datetime import datetime
+
 from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import models, schemas
+from ..services.progress import progress
 from .shop import DB, _get, _save
 
 router = APIRouter(prefix="/api", tags=["jobs"])
@@ -44,6 +47,25 @@ def delete_sample_jobs(db: DB):
 @router.get("/jobs/{job_id}", response_model=schemas.Job)
 def get_job(job_id: int, db: DB):
     return _get(db, models.Job, job_id, "Job")
+
+
+@router.get("/jobs/{job_id}/actuals", response_model=list[schemas.OpActual])
+def job_actuals(job_id: int, db: DB):
+    """What each operation really took, from the floor log; operations with nothing logged too."""
+    job = _get(db, models.Job, job_id, "Job")
+    out = []
+    for op in job.operations:
+        p = progress(op, job.quantity, datetime.now())
+        out.append(
+            schemas.OpActual(
+                operation_id=op.id,
+                good=p.good,
+                scrap=p.scrap,
+                setup_min=p.actual_setup_min,
+                cycle_min=p.actual_cycle_min,
+            )
+        )
+    return out
 
 
 @router.post("/jobs", response_model=schemas.Job, status_code=201)
@@ -120,6 +142,8 @@ def _apply(db: Session, row: models.Job, body: schemas.JobFields) -> models.Job:
         for k, v in o.model_dump(exclude={"id"}).items():
             setattr(op, k, v)
         op.seq = seq
+        if seq == 0:
+            op.transfer_qty = None  # nothing before it to overlap with
         ops.append(op)
     row.operations = ops  # operations left out of the body are deleted (delete-orphan)
     return row

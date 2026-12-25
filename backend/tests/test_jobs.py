@@ -83,3 +83,12 @@ def test_a_reopened_job_goes_to_the_bottom(client):
     client.put("/api/jobs/order", json=[c["id"], b["id"]])
     client.put(f"/api/jobs/{a['id']}", json=a | {"closed": False})
     assert [j["job_no"] for j in client.get("/api/jobs").json()] == ["C", "B", "A"]
+
+
+def test_overlap_is_kept_except_on_the_first_operation(client):
+    client.post("/api/machines", json=LATHE)
+    op = JOB["operations"][0] | {"transfer_qty": 20}
+    job = add_job(client, operations=[op, op])
+    assert [o["transfer_qty"] for o in job["operations"]] == [None, 20]
+    bad = JOB | {"job_no": "J-2", "operations": [op | {"transfer_qty": 0}]}
+    assert client.post("/api/jobs", json=bad).status_code == 422

@@ -24,6 +24,21 @@ export type Operator = {
   active: boolean
 }
 
+export type ToolKind = 'turning' | 'boring' | 'grooving' | 'threading' | 'parting' | 'drill' | 'reamer' | 'tap' | 'end_mill' | 'face_mill' | 'other'
+
+/** A cutting tool in stock. */
+export type Tool = {
+  id: string
+  description: string
+  kind: ToolKind
+  used_on: MachineType[]
+  insert: string // insert code; empty for a solid tool
+  size_mm: number | null // diameter, groove or part-off width, or pitch, by kind
+  quantity: number
+  location: string
+  active: boolean
+}
+
 export type Calendar = {
   shifts_per_day: number
   first_shift_start: string
@@ -42,6 +57,7 @@ export type Operation = {
   setup_min: number
   cycle_min: number // per part
   status: OpStatus
+  transfer_qty?: number | null // starts after this many parts of the operation before; none: its whole batch
   program_file_id?: number | null // the G-code it runs: a program file of the part
 }
 
@@ -63,6 +79,9 @@ export type Job = {
   operations: Operation[]
 }
 
+/** GET /api/jobs/{id}/actuals: what the floor log says an operation really took. */
+export type OpActual = { operation_id: number; good: number; scrap: number; setup_min: number | null; cycle_min: number | null }
+
 export const DAYS: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 export const TYPE_NAME: Record<MachineType, string> = { lathe: 'Lathe', vmc: 'VMC', hmc: 'HMC' }
 
@@ -78,6 +97,8 @@ export type PlannedJob = {
 export type Schedule = {
   computed_at: string; operations: PlannedOp[]; jobs: PlannedJob[]
   days: { start: string; end: string }[] // working windows, one chart column each
+  weeks: { start: string; hours: number }[] // Mondays, with the working hours from now on
+  load: { machine_id: string; free_from: string | null; hours: number; weeks: number[] }[] // hours planned in each week
 }
 
 // ---- floor log ----
@@ -129,6 +150,7 @@ export type FloorMachine = {
   type: MachineType
   operator_id: number | null
   current: TimeLog | null
+  since: string | null // when it began: counting parts splits a run into several entries
   ops: FloorOp[] // planned order: the first is what should run next
 }
 
@@ -138,6 +160,7 @@ export type Floor = { now: string; machines: FloorMachine[] }
 export type PartOp = {
   seq: number; name: string; machine_id: string
   setup_min: number; cycle_min: number // the estimate it was planned with
+  transfer_qty: number | null
   program_file_id: number | null
   actual_setup_min: number | null; actual_cycle_min: number | null
 }

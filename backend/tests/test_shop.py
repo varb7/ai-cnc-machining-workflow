@@ -82,3 +82,38 @@ def test_calendar_rejects_impossible_days(client):
         client.put("/api/calendar", json=CALENDAR | {"working_days": ["mon", "mon"]}).status_code
         == 422
     )
+
+
+TOOL = {
+    "id": "T-1",
+    "description": "OD roughing holder",
+    "kind": "turning",
+    "used_on": ["lathe"],
+    "insert": "CNMG 120408",
+    "quantity": 4,
+    "location": "A1",
+}
+
+
+def test_tool_round_trip(client):
+    r = client.post("/api/tools", json=TOOL)
+    assert r.status_code == 201 and r.json()["size_mm"] is None and r.json()["active"] is True
+    assert client.post("/api/tools", json=TOOL).status_code == 409
+    changed = {k: v for k, v in TOOL.items() if k != "id"} | {"quantity": 0}
+    assert client.put("/api/tools/T-1", json=changed).json()["quantity"] == 0
+    assert client.put("/api/tools/T-1", json=changed | {"kind": "hammer"}).status_code == 422
+    assert client.put("/api/tools/T-1", json=changed | {"used_on": []}).status_code == 422
+    assert client.delete("/api/tools/T-1").status_code == 204
+    assert client.get("/api/tools").json() == []
+
+
+def test_seed_adds_tools_to_a_sample_shop_made_before_there_were_any(client, db):
+    seed(db)
+    assert len(client.get("/api/tools").json()) == 9
+    for t in client.get("/api/tools").json():
+        client.delete(f"/api/tools/{t['id']}")
+    assert seed(db) is True and len(client.get("/api/tools").json()) == 9
+    client.delete("/api/sample")  # now it is a real shop: made-up tools stay out
+    for t in client.get("/api/tools").json():
+        client.delete(f"/api/tools/{t['id']}")
+    assert seed(db) is False and client.get("/api/tools").json() == []

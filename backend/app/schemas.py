@@ -64,6 +64,37 @@ class Operator(OperatorFields):
     id: int
 
 
+ToolKind = Literal[
+    "turning",
+    "boring",
+    "grooving",
+    "threading",
+    "parting",
+    "drill",
+    "reamer",
+    "tap",
+    "end_mill",
+    "face_mill",
+    "other",
+]
+
+
+class ToolFields(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    description: str = Field(min_length=1)
+    kind: ToolKind
+    used_on: list[MachineType] = Field(min_length=1)
+    insert: str = ""
+    size_mm: float | None = Field(default=None, gt=0)
+    quantity: int = Field(ge=0)
+    location: str = ""
+    active: bool = True
+
+
+class Tool(ToolFields):
+    id: str = Field(min_length=1, max_length=20, pattern=r"^\S+$")
+
+
 class Calendar(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     shifts_per_day: int = Field(ge=1, le=3)
@@ -90,6 +121,8 @@ class OperationFields(BaseModel):
     setup_min: float = Field(ge=0)
     cycle_min: float = Field(gt=0)
     status: Literal["waiting", "running", "done"] = "waiting"
+    # starts after this many parts of the operation before; none: after its whole batch
+    transfer_qty: int | None = Field(default=None, gt=0)
     program_file_id: int | None = (
         None  # the G-code it runs: a program file of the part (app/files.py)
     )
@@ -134,6 +167,16 @@ class Job(JobFields):
     operations: list[OperationFields]
 
 
+class OpActual(BaseModel):
+    """What the floor log says an operation really took so far."""
+
+    operation_id: int
+    good: int
+    scrap: int
+    setup_min: float | None  # finished setups, added up
+    cycle_min: float | None  # run time per part made (good + scrap)
+
+
 class PlannedOp(BaseModel):
     job_id: int
     job_no: str
@@ -160,11 +203,25 @@ class WorkDay(BaseModel):
     end: datetime
 
 
+class LoadWeek(BaseModel):
+    start: date  # its Monday
+    hours: float  # working hours in it, from now on
+
+
+class MachineLoad(BaseModel):
+    machine_id: str
+    free_from: datetime | None  # none: nothing is planned on it
+    hours: float  # all the work planned on it
+    weeks: list[float]  # hours planned in each of Schedule.weeks
+
+
 class Schedule(BaseModel):
     computed_at: datetime
     operations: list[PlannedOp]
     jobs: list[PlannedJob]
     days: list[WorkDay]  # working windows the chart draws as columns
+    weeks: list[LoadWeek]
+    load: list[MachineLoad]
 
 
 # ---- floor log ----
@@ -177,6 +234,16 @@ class TimeLogStop(BaseModel):
     good: int = Field(default=0, ge=0)
     scrap: int = Field(default=0, ge=0)
     note: str = ""
+
+
+class TimeLogCount(TimeLogStop):
+    """Parts made since the last count, while the run carries on."""
+
+    @model_validator(mode="after")
+    def _some_parts(self):
+        if self.good + self.scrap == 0:
+            raise ValueError("Enter the parts made since the last count")
+        return self
 
 
 class TimeLogFields(TimeLogStop):
@@ -251,6 +318,7 @@ class FloorMachine(BaseModel):
     type: str
     operator_id: int | None  # who logged on it last, offered first next time
     current: TimeLog | None  # the setup or run in progress
+    since: datetime | None  # when it began; counts on the way split a run into several entries
     ops: list[FloorOp]  # in planned order: the first is what should run next
 
 
@@ -268,6 +336,7 @@ class PartOp(BaseModel):
     machine_id: str
     setup_min: float
     cycle_min: float
+    transfer_qty: int | None = None
     program_file_id: int | None = None
     actual_setup_min: float | None
     actual_cycle_min: float | None

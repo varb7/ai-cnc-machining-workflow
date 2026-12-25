@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { send } from '../../api'
 import { usePanelFocus, useSubmit } from '../../panel'
-import { TYPE_NAME, type Machine, type MachineType, type Operator } from '../../types'
-import { OPTION_NAME } from './data'
+import { TYPE_NAME, type Machine, type MachineType, type Operator, type Tool, type ToolKind } from '../../types'
+import { OPTION_NAME, TOOL_KIND, TOOL_SIZE } from './data'
 import { CheckSet, Field, FormActions, NumberInput } from './fields'
 
 const ENVELOPE: Record<'lathe' | 'mill', [key: string, label: string][]> = {
@@ -192,6 +192,75 @@ export function OperatorForm({ record, isNew, shifts, onSaved, onDeleted, onCanc
       </fieldset>
       <FormActions isNew={isNew} toggle={stored.active ? 'Mark inactive' : 'Mark active'} instead="mark them inactive"
         busy={busy} what={stored.name} onCancel={onCancel} onToggle={toggleActive} onDelete={remove} />
+    </form>
+  )
+}
+
+export function ToolForm({ record, isNew, onSaved, onDeleted, onCancel }: Props<Tool>) {
+  const [t, setT] = useState(record)
+  const [stored, setStored] = useState(record)
+  const { form, heading } = usePanelFocus(isNew)
+  const { busy, error, run } = useSubmit(form)
+  const set = (patch: Partial<Tool>) => setT(prev => ({ ...prev, ...patch }))
+  const path = `/tools/${encodeURIComponent(record.id)}`
+  const sized = TOOL_SIZE[t.kind]
+  const body = (r: Tool, active = r.active) => ({
+    description: r.description.trim(), kind: r.kind, used_on: r.used_on, insert: r.insert.trim(),
+    size_mm: TOOL_SIZE[r.kind] ? r.size_mm : null, quantity: r.quantity, location: r.location.trim(), active,
+  })
+
+  const save = () => run(async () => {
+    if (!t.used_on.length) throw new Error('Tick at least one machine type it is used on.')
+    const saved = await send<Tool>(isNew ? '/tools' : path, isNew ? 'POST' : 'PUT',
+      isNew ? { id: t.id.trim(), ...body(t) } : body(t))
+    setT(saved); setStored(saved); onSaved(saved)
+  })
+  const toggleActive = () => run(async () => {
+    const saved = await send<Tool>(path, 'PUT', body(stored, !stored.active))
+    setStored(saved); set({ active: saved.active }); onSaved(saved)
+  })
+  const remove = () => run(async () => { await send(path, 'DELETE'); onDeleted() })
+
+  return (
+    <form ref={form} className="panel" aria-label={isNew ? 'New tool' : `Tool ${stored.id}`}
+      onSubmit={(e: FormEvent) => { e.preventDefault(); save() }}>
+      <div className="panel-head">
+        <h3 ref={heading} tabIndex={-1}>{isNew ? 'New tool' : stored.description}</h3>
+        {!isNew && <span className="label">{stored.id}{stored.active ? '' : ' · Inactive'}</span>}
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <fieldset>
+        <Field label="Code">
+          <input name="id" value={t.id} onChange={e => set({ id: e.target.value })} disabled={!isNew}
+            required maxLength={20} placeholder="T-10" autoFocus={isNew} />
+        </Field>
+        <Field label="What it does">
+          <select name="kind" value={t.kind} onChange={e => set({ kind: e.target.value as ToolKind })}>
+            {Object.entries(TOOL_KIND).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </Field>
+        <Field label="Description" wide>
+          <input name="description" value={t.description} onChange={e => set({ description: e.target.value })} required placeholder="OD roughing holder" />
+        </Field>
+        <Field label="Insert"><input name="insert" value={t.insert} onChange={e => set({ insert: e.target.value })} placeholder="CNMG 120408" /></Field>
+        {sized && (
+          <Field label={sized} unit="mm">
+            <NumberInput name="size_mm" min={0.01} required={false} value={t.size_mm ?? NaN}
+              onChange={n => set({ size_mm: Number.isNaN(n) ? null : n })} />
+          </Field>
+        )}
+        <Field label="In stock" unit="pcs">
+          <NumberInput name="quantity" step="1" min={0} value={t.quantity} onChange={n => set({ quantity: n })} />
+        </Field>
+        <Field label="Location"><input name="location" value={t.location} onChange={e => set({ location: e.target.value })} placeholder="Rack A1" /></Field>
+      </fieldset>
+      <fieldset>
+        <legend className="label">Used on</legend>
+        <CheckSet options={Object.keys(TYPE_NAME) as MachineType[]} labels={TYPE_NAME}
+          value={t.used_on} onChange={used_on => set({ used_on })} />
+      </fieldset>
+      <FormActions isNew={isNew} toggle={stored.active ? 'Mark inactive' : 'Mark active'} instead="mark it inactive"
+        busy={busy} what={stored.id} onCancel={onCancel} onToggle={toggleActive} onDelete={remove} />
     </form>
   )
 }

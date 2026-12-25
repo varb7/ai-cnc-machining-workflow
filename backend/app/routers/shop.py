@@ -109,6 +109,39 @@ def delete_operator(operator_id: int, db: DB):
     return Response(status_code=204)
 
 
+# ---- tools ----
+@router.get("/tools", response_model=list[schemas.Tool])
+def list_tools(db: DB):
+    return db.scalars(select(models.Tool).order_by(models.Tool.id)).all()
+
+
+@router.get("/tools/{tool_id}", response_model=schemas.Tool)
+def get_tool(tool_id: str, db: DB):
+    return _get(db, models.Tool, tool_id, "Tool")
+
+
+@router.post("/tools", response_model=schemas.Tool, status_code=201)
+def create_tool(body: schemas.Tool, db: DB):
+    if db.get(models.Tool, body.id):
+        raise HTTPException(409, f"Tool {body.id} already exists")
+    return _save(db, models.Tool(**body.model_dump()))
+
+
+@router.put("/tools/{tool_id}", response_model=schemas.Tool)
+def update_tool(tool_id: str, body: schemas.ToolFields, db: DB):
+    row = _get(db, models.Tool, tool_id, "Tool")
+    for k, v in body.model_dump().items():
+        setattr(row, k, v)
+    return _save(db, row)
+
+
+@router.delete("/tools/{tool_id}", status_code=204)
+def delete_tool(tool_id: str, db: DB):
+    db.delete(_get(db, models.Tool, tool_id, "Tool"))
+    db.commit()
+    return Response(status_code=204)
+
+
 # ---- sample shop marker ----
 @router.get("/sample")
 def is_sample(db: DB):

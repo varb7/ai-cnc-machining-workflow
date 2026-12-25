@@ -5,6 +5,7 @@ import { Seal } from '../../components/Seal'
 import type { Calendar, Job, Machine, PlannedJob, Schedule } from '../../types'
 import { useFresh } from '../../useFresh'
 import { OP_STATUS, fmtDate, opNo } from '../jobs/data'
+import { Load } from './Load'
 import { Chart } from './Chart'
 import { STATUS, fmtTime, fmtWhen, margin } from './time'
 
@@ -141,7 +142,7 @@ export function SchedulePage() {
                     <li key={o.id ?? i}>
                       <span className="op-no">{opNo(i)}</span>
                       <span className={`chip ${o.status}`}>{o.machine_id}</span>
-                      <span className="what">{o.name || '—'}</span>
+                      <span className="what">{o.name || '—'}{i > 0 && !!o.transfer_qty && <small> after {o.transfer_qty.toLocaleString('en')} of {opNo(i - 1)}</small>}</span>
                       <span className="when">
                         {p ? <>{fmtWhen(p.start)} – {fmtWhen(p.end)}</> : OP_STATUS[o.status]}
                       </span>
@@ -157,6 +158,8 @@ export function SchedulePage() {
           <Seal at={plan.computed_at} />
         </Plate>
       </section>
+
+      <Load plan={plan} machines={lanes} />
 
       <section aria-labelledby="finish-h">
         <div className="sec-head">

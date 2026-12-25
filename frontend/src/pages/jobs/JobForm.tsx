@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react'
-import { send } from '../../api'
-import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type Operation, type PartFile } from '../../types'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api, send } from '../../api'
+import { TYPE_NAME, type Estimate, type Job, type Machine, type MachineType, type OpActual, type Operation, type PartFile } from '../../types'
 import { Field, FormActions, NumberInput } from '../shop/fields'
 import { usePanelFocus, useSubmit, useUnsaved } from '../../panel'
 import { OP_STATUS, fmtHours, hours, newOp, opNo, type Op } from './data'
 import { TemplatePicker } from './TemplatePicker'
 import { Files } from '../../components/Files'
 import { OpProgram } from './OpProgram'
+import { Dur, Over } from '../floor/Station'
 
 type Props = {
   record: Job; isNew: boolean; machines: Machine[]; customers: string[]
@@ -19,14 +20,28 @@ const body = (r: Job, closed = r.closed) => ({
   job_no: r.job_no.trim(), customer: r.customer.trim(), part: r.part.trim(), revision: r.revision.trim(),
   quantity: r.quantity, due_date: r.due_date, material: r.material.trim(), closed,
   dia_mm: r.dia_mm, length_mm: r.length_mm, template: r.template ?? null,
-  operations: r.operations.map(o => ({
+  operations: r.operations.map((o, i) => ({
     id: o.id, name: o.name.trim(), machine_id: o.machine_id, setup_min: o.setup_min, cycle_min: o.cycle_min, status: o.status,
+    transfer_qty: i === 0 ? null : o.transfer_qty ?? null, // the first has nothing before it to overlap
     program_file_id: o.program_file_id ?? null,
   })),
 })
 
 // an empty size box is "no size", not 0
 const size = (n: number) => (Number.isNaN(n) ? null : n)
+
+/** What the operation really took so far, against the estimate in the form. */
+function Actual({ o, a }: { o: Operation; a?: OpActual }) {
+  if (!a || (a.setup_min === null && a.cycle_min === null && !a.good && !a.scrap)) return null
+  return (
+    <p className="op-actual">
+      <span className="label">Really took</span>
+      {a.setup_min !== null && <span>setup <strong><Dur min={a.setup_min} /></strong><Over actual={a.setup_min} est={o.setup_min} /></span>}
+      {a.cycle_min !== null && <span><strong>{a.cycle_min.toLocaleString('en', { maximumFractionDigits: 2 })}</strong> <small>min</small> a part<Over actual={a.cycle_min} est={o.cycle_min} /></span>}
+      <span>{a.good.toLocaleString('en')} good{a.scrap > 0 && `, ${a.scrap.toLocaleString('en')} scrap`}</span>
+    </p>
+  )
+}
 
 export function JobForm({ record, isNew, machines, customers, note, onSaved, onDeleted, onCancel }: Props) {
   const [j, setJ] = useState(record)
@@ -43,6 +58,14 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
     const next = [...ops]; [next[i], next[k]] = [next[k], next[i]]; setOps(next)
   }
   const path = `/jobs/${j.id}`
+  // what the floor log says each operation really took; the form works without it
+  const [actuals, setActuals] = useState<OpActual[]>([])
+  useEffect(() => {
+    if (isNew) return
+    let on = true
+    api<OpActual[]>(`/jobs/${record.id}/actuals`).then(a => { if (on) setActuals(a) }, () => {})
+    return () => { on = false }
+  }, [isNew, record.id])
   // the part's program files, from the list the Drawings and models section loads; this revision's first
   const [partFiles, setPartFiles] = useState<PartFile[]>([])
   const sameRev = (f: PartFile) => f.revision.trim().toUpperCase() === j.revision.trim().toUpperCase()
@@ -157,6 +180,16 @@ export function JobForm({ record, isNew, machines, customers, note, onSaved, onD
             <Field label="Cycle per part" unit="min">
               <NumberInput name={`operations.${i}.cycle_min`} min={0.01} value={o.cycle_min} onChange={n => setOp(i, { cycle_min: n })} />
             </Field>
+            <Actual o={o} a={actuals.find(a => a.operation_id === o.id)} />
+            {i > 0 && (
+              <Field label={`Parts needed from ${opNo(i - 1)} to start`} unit="pcs" wide>
+                <NumberInput name={`operations.${i}.transfer_qty`} step="1" min={1} required={false} placeholder="All parts, the whole batch"
+                  value={o.transfer_qty ?? NaN} onChange={n => setOp(i, { transfer_qty: size(n) })} />
+              </Field>
+            )}
+            {i > 0 && !!o.transfer_qty && (
+              <p className="hint wide">Overlaps {opNo(i - 1)}: parts come over {o.transfer_qty.toLocaleString('en')} at a time. The plan starts it as early as it can without waiting for parts halfway.</p>
+            )}
             {o.why && <p className={`hint wide${o.machine_id ? '' : ' late'}`}>{o.why}</p>}
             <OpProgram op={o} machine={machines.find(m => m.id === o.machine_id)} programs={programs}
               revision={j.revision} onChange={patch => setOp(i, patch)} />

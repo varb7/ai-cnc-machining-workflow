@@ -94,6 +94,32 @@ CALENDAR = schemas.Calendar(
 )
 
 
+def _tool(id, description, kind, used_on, insert, size, quantity, location):
+    return schemas.Tool(
+        id=id,
+        description=description,
+        kind=kind,
+        used_on=used_on,
+        insert=insert,
+        size_mm=size,
+        quantity=quantity,
+        location=location,
+    )
+
+
+TOOLS = [
+    _tool("T-01", "OD roughing holder", "turning", ["lathe"], "CNMG 120408", None, 4, "A1"),
+    _tool("T-02", "OD finishing holder", "turning", ["lathe"], "DNMG 150604", None, 3, "A1"),
+    _tool("T-03", "Boring bar 16 mm", "boring", ["lathe"], "CCMT 09T304", 16, 2, "A2"),
+    _tool("T-04", "Threading holder", "threading", ["lathe"], "16ER 1.5 ISO", 1.5, 2, "A2"),
+    _tool("T-05", "Parting blade 3 mm", "parting", ["lathe"], "MGMN 300", 3, 3, "A3"),
+    _tool("T-06", "Carbide drill 12 mm", "drill", ["lathe", "vmc"], "", 12, 5, "B1"),
+    _tool("T-07", "Face mill 63 mm", "face_mill", ["vmc"], "APKT 1604", 63, 2, "C1"),
+    _tool("T-08", "Carbide end mill 10 mm", "end_mill", ["vmc"], "", 10, 8, "C2"),
+    _tool("T-09", "Tap M8", "tap", ["vmc"], "", 1.25, 6, "C3"),
+]
+
+
 # job no, customer, part, rev, qty, due in days from today, material, closed,
 # operations as (name, machine, setup min, cycle min per part, status)
 JOBS = [
@@ -271,7 +297,7 @@ def seed(db: Session) -> bool:
     added = False
     has_shop = any(
         db.scalars(select(m).limit(1)).first()
-        for m in (models.Machine, models.Operator, models.ShopCalendar)
+        for m in (models.Machine, models.Operator, models.Tool, models.ShopCalendar)
     )
     if not has_shop:
         db.add_all(models.Machine(**m.model_dump()) for m in MACHINES)
@@ -279,6 +305,13 @@ def seed(db: Session) -> bool:
         db.add(models.ShopCalendar(id=1, **CALENDAR.model_dump()))
         db.add(models.AppFlag(key="sample_shop", value="yes"))  # the UI labels it as made up
         db.flush()
+        added = True
+
+    if (
+        db.get(models.AppFlag, "sample_shop")
+        and db.scalars(select(models.Tool).limit(1)).first() is None
+    ):
+        db.add_all(models.Tool(**t.model_dump()) for t in TOOLS)
         added = True
 
     if (

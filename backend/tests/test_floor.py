@@ -86,6 +86,59 @@ def test_setup_then_run(client, shop, clock):
     )
 
 
+def test_counting_parts_while_the_run_carries_on(client, shop, clock):
+    run = start(client, shop, "run").json()["id"]
+    clock("10:40")
+    r = client.post(f"/api/timelogs/{run}/count", json={"good": 38, "scrap": 2, "note": "ok"})
+    assert r.status_code == 201
+    second = r.json()
+    assert (second["start"], second["end"], second["good"]) == ("2027-01-04T10:40:00", None, 0)
+    assert second["operator_id"] == shop["who"] and second["kind"] == "run"
+
+    m = lathe(client)
+    assert m["current"]["id"] == second["id"] and m["since"] == "2027-01-04T09:00:00"
+    op = m["ops"][0]
+    assert (op["good"], op["scrap"], op["left"]) == (38, 2, 62)
+    assert op["actual_cycle_min"] == 2.5  # 100 min for 40 parts
+    assert op["planned_end"] == "2027-01-04T13:15:00"  # 62 parts x 2.5 min from 10:40
+
+    # a second tap on the old entry does not count the parts twice
+    assert client.post(f"/api/timelogs/{run}/count", json={"good": 38}).status_code == 409
+    clock("11:30")
+    third = client.post(f"/api/timelogs/{second['id']}/count", json={"good": 20}).json()
+    assert lathe(client)["since"] == "2027-01-04T09:00:00"
+    clock("12:20")
+    assert client.post(f"/api/timelogs/{third['id']}/stop", json={"good": 20}).status_code == 200
+    m = lathe(client)
+    assert m["current"] is None and m["since"] is None and m["ops"][0]["good"] == 78
+
+
+def test_job_actuals(client, shop, clock):
+    url = f"/api/jobs/{shop['job']['id']}/actuals"
+    nothing = {"good": 0, "scrap": 0, "setup_min": None, "cycle_min": None}
+    assert client.get(url).json() == [{"operation_id": shop["op"]} | nothing]
+    setup = start(client, shop, "setup").json()["id"]
+    clock("10:15")
+    client.post(f"/api/timelogs/{setup}/stop", json={})
+    run = start(client, shop, "run").json()["id"]
+    clock("11:15")
+    client.post(f"/api/timelogs/{run}/count", json={"good": 18, "scrap": 2})
+    real = {"good": 18, "scrap": 2, "setup_min": 75, "cycle_min": 3}
+    assert client.get(url).json() == [{"operation_id": shop["op"]} | real]
+    assert client.get("/api/jobs/999/actuals").status_code == 404
+
+
+def test_a_count_needs_parts_and_a_run(client, shop, clock):
+    setup = start(client, shop, "setup").json()["id"]
+    clock("10:00")
+    assert client.post(f"/api/timelogs/{setup}/count", json={"good": 1}).status_code == 409
+    client.post(f"/api/timelogs/{setup}/stop", json={})
+    run = start(client, shop, "run").json()["id"]
+    assert client.post(f"/api/timelogs/{run}/count", json={}).status_code == 422
+    m = lathe(client)
+    assert m["current"]["id"] == run and m["since"] == "2027-01-04T10:00:00"  # not the setup's
+
+
 def test_setup_under_way_shortens_the_plan(client, shop, clock):
     start(client, shop, "setup")
     clock("09:20")

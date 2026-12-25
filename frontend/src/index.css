@@ -163,6 +163,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 @media (min-width: 1101px) {
   /* beside the panel, drop the columns the panel itself shows (controller, power, options) */
   .plate.split .records.machines :is(th, td):is(:nth-child(4), :nth-child(6), :nth-child(8)) { display: none; }
+  .plate.split .records.tools-list :is(th, td):is(:nth-child(3), :nth-child(6), :nth-child(8)) { display: none; }
   .plate.split .records.jobs :is(.col-part, .col-time) { display: none; }
   .plate.split .records.jobs .nw + .label { display: block; margin: 2px 0 0; }
   .plate.split .panel { max-height: calc(100dvh - 56px - 2 * var(--s-4)); overflow-y: auto; }
@@ -179,7 +180,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .records th, .records td { height: 48px; padding: 0 var(--s-4); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hair-2); }
 .records thead th { height: 40px; font: 500 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--mute); border-bottom-color: var(--ink); }
 .records td:last-child, .records th:last-child { width: 1%; }
-.records .num, .records.machines td:nth-child(5), .records.machines td:nth-child(6), .records.machines td:nth-child(7) { text-align: right; }
+.records .num, .records.tools-list td:is(:nth-child(5), :nth-child(7)), .records.machines td:nth-child(5), .records.machines td:nth-child(6), .records.machines td:nth-child(7) { text-align: right; }
 .records.machines td:nth-child(8) { white-space: normal; min-width: 160px; }
 .records tbody th { font-weight: 400; }
 .records tbody tr:last-child > * { border-bottom: 0; }
@@ -193,7 +194,7 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .records tr.selected.inactive td, .records tr.selected.inactive .rowkey { color: #a9abb0; }
 .nw { white-space: nowrap; }
 .rowkey { padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
-.records.machines .rowkey { font: 500 13px var(--mono); letter-spacing: 0.06em; }
+.records:is(.machines, .tools-list) .rowkey { font: 500 13px var(--mono); letter-spacing: 0.06em; }
 .records tr.selected .rowkey:focus-visible { outline-color: var(--plate); }
 
 .ctl:has([aria-invalid="true"]) { border-color: var(--late); outline: 1px solid var(--late); }
@@ -256,6 +257,9 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .ops .opstep { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3) var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--hair-2); }
 .op-head { grid-column: 1 / -1; display: flex; align-items: baseline; gap: var(--s-3); }
 .op-head strong { font: 500 13px var(--mono); letter-spacing: 0.06em; }
+.op-actual { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-3); margin: 0; font-size: 14px; color: var(--ink-2); }
+.op-actual strong { font-weight: 500; color: var(--ink); }
+.op-actual small, .route-list small { font: 500 11px var(--mono); letter-spacing: 0.04em; color: var(--mute); }
 .op-moves { display: flex; margin-left: auto; }
 .op-moves .btn { height: 28px; padding: 0 var(--s-2); font-size: 13px; }
 .op-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding-top: var(--s-4); border-top: 1px solid var(--hair-2); }
@@ -340,6 +344,16 @@ fieldset > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; c
 .bar.fade:hover { opacity: .7; }
 .chart-note { position: absolute; z-index: 4; top: 76px; left: calc(var(--name, 148px) + var(--s-5)); padding: var(--s-4) var(--s-5); background: var(--plate); border: 1px solid var(--hair); }
 
+/* machine load: a plain ink measure, always with its figure */
+.records.load tbody tr { cursor: default; }
+.records.load tbody tr:hover { background: var(--plate); }
+.records.load .code { display: inline-block; min-width: 44px; font: 500 13px var(--mono); letter-spacing: 0.06em; }
+.records.load .mname { font-size: 13px; color: var(--mute); }
+.fill { display: flex; align-items: center; gap: var(--s-3); min-width: 130px; }
+.fill > :last-child { min-width: 40px; text-align: right; }
+.fill-bar { flex: 1; height: 8px; border: 1px solid var(--hair); }
+.fill-bar i { display: block; height: 100%; background: var(--ink); }
+
 .label.st-late, .label.st-blocked { color: var(--late); }
 .label.st-at_risk { color: var(--risk); }
 .label.st-on_time { color: var(--ink-2); }
@@ -401,6 +415,7 @@ a.btn { text-decoration: none; }
 .stop { grid-column: 2 / -1; display: grid; grid-template-columns: 140px 140px minmax(180px, 1fr) auto; align-items: end; gap: var(--s-3); padding-bottom: var(--s-4); }
 .stop-keys { display: flex; gap: var(--s-2); }
 .st-error { grid-column: 3; justify-self: end; width: fit-content; margin-bottom: var(--s-4); } /* under the keys it names */
+.hint.count { grid-column: 1 / -1; font-size: 14px; color: var(--ink-2); }
 .over-count { grid-column: 1 / -1; margin: 0; font-weight: 500; color: var(--risk); }
 .over { font-weight: 500; color: var(--risk); white-space: nowrap; }
 
@@ -534,6 +549,10 @@ a.btn { text-decoration: none; }
 
 @media (max-width: 720px) {
   .schedule-page .sec-head .key + .btn { margin-left: auto; }
+  /* load: the weeks are what it is for, so they get the width */
+  .records.load .mname, .records.load :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
+  .records.load :is(th, td) { padding-inline: var(--s-3); }
+  .fill { min-width: 104px; }
   /* files: the name gets the row, size and date go under it; the 3D view takes the whole screen */
   .file-list li { grid-template-columns: 46px minmax(0, 1fr); }
   .file-meta { grid-column: 2; }

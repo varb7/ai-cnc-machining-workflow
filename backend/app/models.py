@@ -31,6 +31,21 @@ class Operator(Base):
     active: Mapped[bool] = mapped_column(default=True)
 
 
+class Tool(Base):
+    """A cutting tool in the shop's stock, under the shop's own code."""
+
+    __tablename__ = "tools"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)  # e.g. "T-01"
+    description: Mapped[str]
+    kind: Mapped[str] = mapped_column(String(20))  # what it does: schemas.ToolKind
+    used_on: Mapped[list] = mapped_column(JSON)  # machine types it fits
+    insert: Mapped[str] = mapped_column(default="")  # insert code; "" for a solid tool
+    size_mm: Mapped[float | None]  # what sets its cut: diameter, groove or part-off width, pitch
+    quantity: Mapped[int]
+    location: Mapped[str] = mapped_column(default="")
+    active: Mapped[bool] = mapped_column(default=True)
+
+
 class AppFlag(Base):
     """Small key/value markers, e.g. 'sample_shop' while the made-up sample data is loaded."""
 
@@ -114,6 +129,9 @@ class Operation(Base):
     setup_min: Mapped[float]
     cycle_min: Mapped[float]  # per part
     status: Mapped[str] = mapped_column(default="waiting")  # waiting | running | done
+    # overlap: it may start once the operation before has made this many parts, which then move on
+    # that many at a time; none waits for the whole batch
+    transfer_qty: Mapped[int | None]
     # the program it runs, a file of the part; cleared if the file is deleted
     program_file_id: Mapped[int | None] = mapped_column(ForeignKey("part_files.id"), default=None)
     job: Mapped[Job] = relationship(back_populates="operations")

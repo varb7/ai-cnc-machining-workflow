@@ -1,4 +1,4 @@
-import type { Calendar, Machine, Operator } from '../../types'
+import type { Calendar, Machine, Operator, Tool, ToolKind } from '../../types'
 
 export const NEW_MACHINE: Machine = {
   id: '', name: '', type: 'lathe', controller: { make: 'fanuc', model: '', dialect: 'fanuc_t', calculator_input: true },
@@ -7,6 +7,21 @@ export const NEW_MACHINE: Machine = {
 }
 
 export const NEW_OPERATOR: Operator = { id: 0, name: '', shift: 1, setup_types: [], active: true }
+
+export const NEW_TOOL: Tool = {
+  id: '', description: '', kind: 'turning', used_on: ['lathe'], insert: '', size_mm: null, quantity: 1, location: '', active: true,
+}
+
+export const TOOL_KIND: Record<ToolKind, string> = {
+  turning: 'Turning', boring: 'Boring', grooving: 'Grooving', threading: 'Threading', parting: 'Parting off',
+  drill: 'Drill', reamer: 'Reamer', tap: 'Tap', end_mill: 'End mill', face_mill: 'Face mill', other: 'Other',
+}
+
+/** What a tool's size means depends on what it does; a turning tool has none. */
+export const TOOL_SIZE: Record<ToolKind, string> = {
+  turning: '', boring: 'Bar diameter', grooving: 'Width', threading: 'Pitch', parting: 'Width',
+  drill: 'Diameter', reamer: 'Diameter', tap: 'Pitch', end_mill: 'Diameter', face_mill: 'Diameter', other: 'Size',
+}
 
 export const OPTION_NAME: Record<string, string> = {
   bar_feeder: 'Bar feeder', c_axis: 'C-axis', y_axis: 'Y-axis', sub_spindle: 'Sub-spindle',
